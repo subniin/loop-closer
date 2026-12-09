@@ -1,28 +1,86 @@
-# Loop Closer – install notes
+# Loop Closer: install and test guide
 
-## Install
-- Development build: `forge deploy -e development` then `forge install --demo-site -p jira -e development`.
-- Demo site: https://one-atlas-zwcg.atlassian.net
+Allow about 15 minutes. You need Jira Cloud admin rights on the test site. Rovo is optional: every step works without it.
 
-## FMEA review gate (workflow validator)
-- Module `jira:workflowValidator` (Preview). Works in **company-managed** projects only.
-- Add it to the workflow transition that closes a CAPA (e.g. "Done"): Project settings › Workflows › edit › transition › Validators › "Loop Closer FMEA review gate".
-- Rule: the transition is blocked only when issue property `loopcloser.review` exists and its `status` is not `done`. Issues the app never touched are unaffected.
-- New workflow editor: select the closing transition › Rules › “Validate details” (세부 정보 확인) › + › Marketplace rules › “Loop Closer FMEA review gate” › Add › Update workflow. No configuration needed.
-- Verified end to end 2026-12-09 on project QC (Approved → Done): property `pending` → HTTP 400 with the gate message; `done` → 204.
-- Verified 2026-12-09 with `POST /rest/api/3/expression/evaluate` on the demo site: property absent → true, `{"status":"pending"}` → false, `{"status":"done"}` → true.
+## 1. Install
 
-## Known limitation (by design, spec §6.4)
-- The gate reads the issue property `loopcloser.review`. A user with Edit Issue permission can change issue properties through the REST API and so bypass the gate. Loop Closer keeps the authoritative record (revisions with source issue, approver, time) in its own storage, so a bypass is visible in the FMEA revision history. A function-based validator that reads Forge SQL would close this gap.
+1. Open the installation link from the submission and pick your Jira site.
+2. In Jira open **Apps › Loop Closer** in the sidebar. The page creates its storage on first use, so the first load can take about 15 seconds.
 
-## JQL
-- `loopCloserStatus = pending` lists CAPAs waiting for FMEA review (entity property index `loopcloser-review-index`). Verified: returns QC-1 after linking.
+## 2. Load an FMEA
 
-## Gate scope
-- Only issues whose Loop Closer 8D kind is **CAPA** get the review gate. NCRs and complaints linked as evidence never block closing.
+1. Click **Load example FMEA**. It opens the PFMEA "Brake caliper machining (example)" as draft Rev A.
+2. Click **Approve Rev A** to make it the current revision.
+3. Look around: **Worksheet**, **Control plan** (derived from the PFMEA), **Revisions**.
 
-## Rovo search (Teamwork Graph connector)
-- Admin: admin.atlassian.com › Connectors › All connectors › **Add connector** › search “Loop Closer FMEA” › name it › **Connect** (accepts Atlassian's connector data terms).
-- Then Loop Closer › Settings › **Re-index approved FMEAs** (later approvals index automatically).
-- Indexed rows are visible to every site user (connector does not replicate permissions). If Settings › Permissions › read lists groups, Loop Closer does not index.
-- Verified 2026-12-10: default Rovo chat found “FMEA risk: Op30 Bore › Bore oversize › Tool wear” with the current Rev C ratings (O7, D8).
+Optional, off the example path: click **Import CSV** and paste your own rows. The *Column headers* section shows the format. `demo/caliper-pfmea.csv` and `demo/caliper-dfmea.csv` are full examples. S, O and D are whole numbers from 1 to 10.
+
+## 3. Set up the closure gate
+
+The validator is a Forge Preview module and works only in **company-managed** projects.
+
+1. Create a company-managed project, for example a Kanban software project with key `QC`.
+2. Open **Project settings › Workflows** and click the edit icon of the workflow.
+3. Select the transition into your closing status. In the default Kanban workflow this is the *Any status › Done* transition.
+4. In the transition panel open **Rules › Validate details › +** (older editor: **Validators › Add validator**).
+5. Choose **Loop Closer FMEA review gate**, click **Select**, then **Add**. No configuration is needed.
+6. Click **Update workflow**.
+
+The gate blocks only issues that Loop Closer marked as "FMEA review pending". Other issues close as usual.
+
+## 4. Walk the loop
+
+1. Create two issues in `QC`. Use your own wording or these:
+   - "NCR: bore oversize, lot 2611"
+   - "Customer complaint: caliper brake drag, piston bore oversize. Root cause tool wear on Op30 boring spindle."
+2. Open the NCR. Add the panel once per issue: click the **Apps** icon under the issue title and choose **Loop Closer**.
+   - In the 8D summary set **Issue kind** to **NCR** and click **Save 8D**. NCRs are evidence; they never block closing.
+   - Click **Find rows to link** and link *Op30 Bore › Bore oversize › Tool wear* (best match first).
+3. Open the complaint and add the **Loop Closer** panel the same way. Fill the 8D summary:
+   - Issue kind **CAPA**, Found by **Customer**, tick **Escaped our detection controls**.
+   - Fill D2 problem, D4 root cause, and D5 and D6 actions, then **Save 8D**.
+4. Link the same FMEA row. The panel now shows **FMEA review pending**.
+5. Try to move the CAPA to *Done*. Jira blocks it with the message "FMEA review pending…".
+6. In the panel click **Suggest revision**. It proposes new O and D ratings within the range the evidence allows, with the evidence written out (for the example: O 3 › 5 and D 3 › 5).
+   With Rovo: open Rovo chat, pick the **Loop Closer** agent, and ask "Review QC-2 against our FMEAs and draft a revision" (use your issue key).
+7. Adjust a rating if you want, then click **Approve revision**. Rev B is created and the control plan is re-derived.
+8. Move the CAPA to *Done*. It closes.
+9. In **Apps › Loop Closer**:
+   - **Revisions › Compare** Rev A and Rev B to see rating and control plan changes with the source issue.
+   - **Risk vs reality** lists rows whose ratings contradict the linked evidence.
+
+To close a CAPA without changing the FMEA, use **No change needed** in the panel and give a reason. The reason stays on the issue as the review record.
+
+JQL: `loopCloserStatus = pending` lists CAPAs waiting for FMEA review.
+
+## 5. Optional: MCP tools
+
+The `rovo:mcp` module exposes five tools through the Atlassian MCP server:
+`find-candidate-rows`, `get-risk-evidence`, `draft-proposal`, `explain-signal`, `list-open-reviews`.
+Writes are drafts only. Approval happens in the Jira panel.
+
+## 6. Optional: Rovo search (Teamwork Graph connector)
+
+1. As an org admin open **admin.atlassian.com › Connectors › Add connector**.
+2. Search for "Loop Closer FMEA", name it, and click **Connect**. This accepts Atlassian's connector data terms.
+3. In **Apps › Loop Closer › Settings** click **Re-index approved FMEAs**. Later approvals index automatically.
+4. In Rovo search, try "tool wear risk".
+
+Indexed rows are visible to every site user, because the connector does not copy permissions. If **Settings › Permissions › read** lists groups, Loop Closer does not index.
+
+## Permissions
+
+**Settings › Permissions** limits read, write and approve to Jira groups. Empty lists allow every licensed user. Site and Jira admins always pass.
+
+## Known limitations
+
+- The gate reads the issue property `loopcloser.review`. A user with Edit Issue permission can change it through the REST API. Loop Closer keeps the authoritative record (revision, source issue, approver, time) in its own storage, so a bypass shows in the revision history.
+- The default Action Priority table is an editable example, not the AIAG-VDA handbook table.
+
+## Developer verification log
+
+- 2026-12-09, project QC, transition Approved › Done: property `pending` returned HTTP 400 with the gate message; `done` returned 204.
+- 2026-12-09, `POST /rest/api/3/expression/evaluate`: property absent › true, `{"status":"pending"}` › false, `{"status":"done"}` › true.
+- 2026-12-09: `loopCloserStatus = pending` returned QC-1 after linking.
+- 2026-12-10, fresh developer site, production install via the installation link: steps 1 to 4 passed. Close blocked (HTTP 400 with the gate message) before approval, Rev B approved from the rule-based suggestion, close returned 204, `loopCloserStatus = done` returned the CAPA.
+- 2026-12-10: default Rovo chat found "FMEA risk: Op30 Bore › Bore oversize › Tool wear" with the Rev C ratings (O7, D8).
