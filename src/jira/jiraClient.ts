@@ -8,6 +8,8 @@ export interface JiraClient {
   /** resolutiondate per key, or null while unresolved. */
   getResolution(keys: string[]): Promise<Record<string, string | null>>;
   userGroups(accountId: string): Promise<string[]>;
+  /** Whether the calling user may browse the issue (checked as the user). */
+  userCanView(key: string): Promise<boolean>;
 }
 
 /** Flatten Atlassian Document Format to plain text. */
@@ -55,5 +57,9 @@ export class ForgeJiraClient implements JiraClient {
     const res = await api.asApp().requestJira(route`/rest/api/3/user/groups?accountId=${accountId}`);
     if (!res.ok) throw new Error(`Jira ${res.status} reading groups`);
     return ((await res.json()) as { name: string }[]).map((g) => g.name);
+  }
+  async userCanView(key: string) {
+    const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary`);
+    return res.ok;
   }
 }
