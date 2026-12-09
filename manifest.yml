@@ -1,0 +1,51 @@
+modules:
+  jira:globalPage:
+    - key: fmea-app
+      resource: fmea-app
+      resolver:
+        function: resolver
+      title: Loop Closer
+  jira:issuePanel:
+    - key: capa-panel
+      resource: capa-panel
+      resolver:
+        function: resolver
+      title: Loop Closer
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:workflowValidator:
+    - key: fmea-review-validator
+      name: Loop Closer FMEA review gate
+      description: Blocks the transition until the linked FMEA review is done in Loop Closer.
+      expression: "issue.properties['loopcloser.review'] == null || issue.properties['loopcloser.review'].status == 'done'"
+      errorMessage: 'FMEA review pending: approve the FMEA revision (or record "no change needed") in the Loop Closer panel before closing.'
+  jira:entityProperty:
+    - key: loopcloser-review-index
+      entityType: issue
+      propertyKey: loopcloser.review
+      values:
+        - path: status
+          type: string
+          searchAlias: loopCloserStatus
+  function:
+    - key: resolver
+      handler: index.handler
+  sql:
+    - key: main
+      engine: mysql
+resources:
+  - key: fmea-app
+    path: static/placeholder
+  - key: capa-panel
+    path: static/placeholder
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/aaaf8a43-4d2e-43d9-aab0-70c967c798ab
