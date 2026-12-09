@@ -23,27 +23,33 @@ export async function getPanel(deps: Deps, issueKey: string) {
   };
 }
 
+/** A linked CAPA must get its FMEA review before it can close; NCRs and complaints are evidence only. */
+async function startGateIfCapa(deps: Deps, issueKey: string, kind: LinkedIssue['kind']): Promise<void> {
+  if (kind !== 'CAPA') return;
+  if (!(await deps.store.listLinksByIssue(issueKey)).length) return;
+  if (await deps.jira.getIssueProperty<ReviewState>(issueKey, REVIEW_PROP)) return;
+  await deps.jira.setIssueProperty(issueKey, REVIEW_PROP, { status: 'pending' });
+}
+
 /** Save the 8D summary and copy its evidence fields onto this issue's links. */
 export async function saveEightD(deps: Deps, issueKey: string, e: EightD): Promise<void> {
   await deps.jira.setIssueProperty(issueKey, EIGHT_D_PROP, e);
   for (const l of await deps.store.listLinksByIssue(issueKey)) {
     await deps.store.upsertLink({ ...l, kind: e.kind, origin: e.origin, escaped: e.escaped });
   }
+  await startGateIfCapa(deps, issueKey, e.kind);
 }
 
-/** Link an issue to a risk row. The first link puts the issue's FMEA review into "pending". */
+/** Link an issue to a risk row. A CAPA's first link puts its FMEA review into "pending". */
 export async function linkIssue(deps: Deps, input: { issueKey: string; fmeaId: string; riskLineageId: string; source: LinkedIssue['linkSource'] }): Promise<LinkedIssue> {
   await mustFmea(deps, input.fmeaId);
-  const first = (await deps.store.listLinksByIssue(input.issueKey)).length === 0;
   const e = await deps.jira.getIssueProperty<EightD>(input.issueKey, EIGHT_D_PROP);
   const link = await deps.store.upsertLink({
     id: deps.newId(), issueKey: input.issueKey, fmeaId: input.fmeaId, riskLineageId: input.riskLineageId,
     kind: e?.kind ?? 'NCR', origin: e?.origin ?? 'internal', escaped: e?.escaped ?? false,
     occurredAt: deps.now().toISOString(), linkSource: input.source, confirmed: input.source === 'manual', closedAt: null,
   });
-  if (first && !(await deps.jira.getIssueProperty<ReviewState>(input.issueKey, REVIEW_PROP))) {
-    await deps.jira.setIssueProperty(input.issueKey, REVIEW_PROP, { status: 'pending' });
-  }
+  await startGateIfCapa(deps, input.issueKey, link.kind);
   return link;
 }
 

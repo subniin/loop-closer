@@ -100,12 +100,24 @@ describe('CAPA gate', () => {
     expect((await store.readSnapshot(rev.id)).risks.find((r) => r.lineageId === toolWear)!.o).toBe(4);
   });
   test('unlinking the last link clears a pending gate; duplicate links collapse', async () => {
-    await linkIssue(deps, { issueKey: 'NCR-9', fmeaId, riskLineageId: toolWear, source: 'manual' });
-    await linkIssue(deps, { issueKey: 'NCR-9', fmeaId, riskLineageId: toolWear, source: 'agent' });
-    const links = await store.listLinksByIssue('NCR-9');
+    await saveEightD(deps, 'CAPA-9', { problem: '', rootCause: '', actions: '', origin: 'internal', escaped: false, kind: 'CAPA' });
+    await linkIssue(deps, { issueKey: 'CAPA-9', fmeaId, riskLineageId: toolWear, source: 'manual' });
+    await linkIssue(deps, { issueKey: 'CAPA-9', fmeaId, riskLineageId: toolWear, source: 'agent' });
+    const links = await store.listLinksByIssue('CAPA-9');
     expect(links).toHaveLength(1);
+    expect(await jira.getIssueProperty('CAPA-9', 'loopcloser.review')).toEqual({ status: 'pending' });
     await unlinkIssue(deps, links[0].id);
+    expect(await jira.getIssueProperty('CAPA-9', 'loopcloser.review')).toBeNull();
+  });
+  test('only CAPAs are gated; NCR evidence links never block closing', async () => {
+    await linkIssue(deps, { issueKey: 'NCR-9', fmeaId, riskLineageId: toolWear, source: 'manual' });
     expect(await jira.getIssueProperty('NCR-9', 'loopcloser.review')).toBeNull();
+  });
+  test('marking a linked issue as CAPA later starts the gate', async () => {
+    await linkIssue(deps, { issueKey: 'QC-5', fmeaId, riskLineageId: toolWear, source: 'manual' });
+    await saveEightD(deps, 'QC-5', { problem: '', rootCause: '', actions: '', origin: 'customer', escaped: true, kind: 'CAPA' });
+    expect(await jira.getIssueProperty('QC-5', 'loopcloser.review')).toEqual({ status: 'pending' });
+    expect((await store.listLinksByIssue('QC-5'))[0]).toMatchObject({ kind: 'CAPA', origin: 'customer', escaped: true });
   });
   test('no change needed requires a reason', async () => {
     await evidence();
