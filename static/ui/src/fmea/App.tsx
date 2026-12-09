@@ -15,7 +15,7 @@ export function App() {
   const [open, setOpen] = useState<{ fmeaId: string; riskLineageId?: string } | null>(null);
   return (
     <main className="page">
-      <LoopOverview refresh={tab} onGo={(i) => { setTab(i); setOpen(null); }} />
+      <LoopOverview refresh={`${tab}:${open?.fmeaId ?? ''}`}onGo={(i) => { setTab(i); setOpen(null); }} />
       <Tabs id="loop-closer-main" selected={tab} onChange={(i) => { setTab(i); setOpen(null); }}>
         <TabList>
           <Tab>FMEAs</Tab>

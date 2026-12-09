@@ -10,7 +10,7 @@ const worst = (s: Signal[]) =>
   : s.length ? 'info' : undefined;
 
 /** One line of the loop: FMEA ratings, contradicting evidence, revisions it triggered. */
-export function LoopOverview({ refresh, onGo }: { refresh: number; onGo: (tab: number) => void }) {
+export function LoopOverview({ refresh, onGo }: { refresh: string; onGo: (tab: number) => void }) {
   const { data } = useLoad(() => Promise.all([call<FmeaWithRevisions[]>('listFmeas'), call<Signal[]>('getDashboard')]), [refresh]);
   if (!data) return null;
   const [fmeas, signals] = data;
