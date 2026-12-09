@@ -53,6 +53,16 @@ export function Settings() {
         <div style={{ marginTop: 8 }}><Action kind="primary" onClick={save('signalConfig', cfg.signalConfig)}>Save thresholds</Action></div>
       </div>
       <div className="card">
+        <h3>Rovo search (Teamwork Graph)</h3>
+        <p className="muted">Approved FMEA rows are indexed so Rovo Search and Chat can find them. An admin connects “Loop Closer FMEA” once in Atlassian Administration › Apps › Connected apps › Loop Closer › Connections.</p>
+        <Action onClick={async () => {
+          try {
+            const r = await call<{ connected: boolean }>('publishAll');
+            setMsg(r.connected ? { kind: 'success', text: 'Current revisions sent to Teamwork Graph.' } : { kind: 'error', text: 'Not connected yet. Ask an admin to connect the Loop Closer FMEA connector.' });
+          } catch (e) { setMsg({ kind: 'error', text: errorText(e) }); }
+        }}>Re-index approved FMEAs</Action>
+      </div>
+      <div className="card">
         <h3>Permissions</h3>
         <p className="muted">Comma-separated Jira group names. Empty means every licensed user. Site and Jira admins always pass.</p>
         {(['read', 'write', 'approve'] as const).map((k) => (

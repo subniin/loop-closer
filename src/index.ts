@@ -10,9 +10,16 @@ import * as fmea from './services/fmeaService';
 import { assertCanSeeIssue, assertRole, DEFAULT_ROLES, type Role } from './services/permissions';
 import { recompute } from './services/signalService';
 import { SqlStore } from './store/sqlStore';
+import { onConnectionChange as twgOnConnectionChange, publishRevision } from './twg/connector';
 import { SAMPLE_PFMEA_CSV, SAMPLE_TITLE } from './demo/sample';
 
-export const makeDeps = (): Deps => ({ store: new SqlStore(), jira: new ForgeJiraClient(), newId: randomUUID, now: () => new Date() });
+export const makeDeps = (): Deps => {
+  const store = new SqlStore();
+  return { store, jira: new ForgeJiraClient(), newId: randomUUID, now: () => new Date(), publish: (fmeaId, revisionId) => publishRevision(store, fmeaId, revisionId) };
+};
+
+/** graph:connector datasource callback. */
+export const onConnectionChange = (event: { action: 'CREATED' | 'UPDATED' | 'DELETED'; connectionId: string }) => twgOnConnectionChange(new SqlStore(), event);
 
 const CONFIG_KEYS = ['apRules', 'signalConfig', 'roles'] as const;
 
@@ -81,6 +88,10 @@ define('getDashboard', 'read', async (d, p) => {
   const ids = p.fmeaId ? [p.fmeaId as string] : (await d.store.listFmeas()).map((f) => f.id);
   for (const id of ids) await recompute(d, id);
   return d.store.listSignals(p.fmeaId);
+});
+define('publishAll', 'approve', async (d) => {
+  for (const f of await d.store.listFmeas()) if (f.currentRevisionId) await d.publish?.(f.id, f.currentRevisionId);
+  return { connected: !!(await d.store.getConfig<string | null>('twgConnectionId', null)) };
 });
 define('getConfig', 'read', async (d) => ({
   apRules: await d.store.getConfig('apRules', EXAMPLE_AP_RULES),

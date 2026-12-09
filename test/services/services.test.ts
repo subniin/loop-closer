@@ -61,6 +61,13 @@ describe('import and drafts', () => {
     await approveDraft(deps, draftId, 'acc1');
     expect((await store.readSnapshot(draftId)).risks.every((r) => r.ap === 'H')).toBe(true);
   });
+  test('approval publishes the revision; a failing publish does not block approval', async () => {
+    const published: string[] = [];
+    deps.publish = async (_f, revId) => { published.push(revId); throw new Error('graph down'); };
+    const draftId = await createDraft(deps, fmeaId, 'acc1');
+    await expect(approveDraft(deps, draftId, 'acc1')).resolves.toMatchObject({ status: 'approved' });
+    expect(published).toEqual([draftId]);
+  });
   test('draft ratings outside 1-10 are rejected', async () => {
     const draftId = await createDraft(deps, fmeaId, 'acc1');
     const d = await store.readSnapshot(draftId);

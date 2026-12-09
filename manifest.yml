@@ -131,7 +131,24 @@ modules:
           type: string
           required: false
           description: Unused; leave empty
+  graph:connector:
+    - key: loop-closer-fmea
+      name: Loop Closer FMEA
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: false
+      icons:
+        light: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+        dark: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: twg-connection
   function:
+    - key: twg-connection
+      handler: index.onConnectionChange
     - key: resolver
       handler: index.handler
     - key: rovo-find
@@ -160,6 +177,9 @@ permissions:
     - write:jira-work
     - read:jira-user
     - storage:app
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
 app:
   runtime:
     name: nodejs24.x

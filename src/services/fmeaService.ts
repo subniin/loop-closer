@@ -68,6 +68,8 @@ export async function commitRevision(deps: Deps, f: Fmea, rev: Revision, s: Snap
   else await deps.store.createRevision(approved);
   await deps.store.writeSnapshot(rev.id, final);
   await deps.store.updateFmea(f.id, { currentRevisionId: rev.id });
+  // Search indexing must never undo or block an approval.
+  if (deps.publish) await deps.publish(f.id, rev.id).catch((e) => console.error('publish failed', e));
   return approved;
 }
 
