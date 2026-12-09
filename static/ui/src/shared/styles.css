@@ -48,3 +48,5 @@ main.page { display: block; width: 100%; box-sizing: border-box; }
 main.page > div, [role="tabpanel"] > div { width: 100%; }
 @media (max-width: 520px) { .tile { padding: var(--ds-space-150, 12px); } .tile-count { font-size: 20px; } }
 .nowrap { white-space: nowrap; }
+/* Native select popups and scrollbars follow the Jira theme. */
+html[data-color-mode="dark"] { color-scheme: dark; }
