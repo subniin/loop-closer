@@ -1,7 +1,8 @@
 import api, { getAppContext, route } from '@forge/api';
 import { graph } from '@forge/teamwork-graph';
 import type { Store } from '../store/store';
-import { buildRiskDocuments } from './documents';
+import { DEFAULT_ROLES, type Roles } from '../services/permissions';
+import { buildRiskDocuments, removedRowIds } from './documents';
 
 const CONNECTION_KEY = 'twgConnectionId';
 
@@ -23,11 +24,20 @@ async function appUrl(): Promise<string> {
 export async function publishRevision(store: Store, fmeaId: string, revisionId: string): Promise<void> {
   const connectionId = await store.getConfig<string | null>(CONNECTION_KEY, null);
   if (!connectionId) return;
+  // Indexed rows are visible to the whole site; when FMEA reading is restricted to groups, do not index.
+  if ((await store.getConfig<Roles>('roles', DEFAULT_ROLES)).read.length) return;
   const [fmea, rev] = await Promise.all([store.getFmea(fmeaId), store.getRevision(revisionId)]);
   if (!fmea || !rev) return;
-  const docs = buildRiskDocuments(fmea, rev, await store.readSnapshot(revisionId), await appUrl(), Date.now());
+  const snap = await store.readSnapshot(revisionId);
+  const docs = buildRiskDocuments(fmea, rev, snap, await appUrl(), Date.now());
   for (let i = 0; i < docs.length; i += 100) {
-    const res = await graph.setObjects({ objects: docs.slice(i, i + 100) as never[], connectionId });
+    const res = await graph.setObjects({ objects: docs.slice(i, i + 100), connectionId });
     if (!res.success) console.error('Teamwork Graph rejected objects', JSON.stringify(res).slice(0, 2000));
+  }
+  if (rev.baseRevisionId) {
+    const gone = removedRowIds(fmeaId, await store.readSnapshot(rev.baseRevisionId), snap);
+    for (let i = 0; i < gone.length; i += 100) {
+      await graph.deleteObjectsByExternalId({ objectType: 'atlassian:document', externalIds: gone.slice(i, i + 100), connectionId });
+    }
   }
 }

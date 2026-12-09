@@ -15,6 +15,10 @@ describe('computeSignals', () => {
     expect(computeSignals('f1', snap, closed, '2026-12-01T00:00:00Z', NOW, CFG).some((x) => x.kind === 'STALE_AFTER_CAPA')).toBe(true);
     expect(computeSignals('f1', snap, closed, '2026-12-07T00:00:00Z', NOW, CFG).some((x) => x.kind === 'STALE_AFTER_CAPA')).toBe(false);
   });
+  test('a CAPA whose FMEA review is recorded is not stale', () => {
+    const closed = [...links.slice(0, 3), { ...links[3], closedAt: '2026-12-06T00:00:00Z' }];
+    expect(computeSignals('f1', snap, closed, '2026-12-01T00:00:00Z', NOW, CFG, new Set(['CAPA-1'])).some((x) => x.kind === 'STALE_AFTER_CAPA')).toBe(false);
+  });
   test('no evidence, no rating signals', () => {
     expect(computeSignals('f1', snap, [], null, NOW, CFG).filter((x) => x.kind === 'O_UNDERRATED')).toEqual([]);
   });

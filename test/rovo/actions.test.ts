@@ -52,6 +52,12 @@ describe('Rovo actions', () => {
     expect(e).toMatchObject({ ok: true, signal: { kind: 'D_OVERRATED', detail: { issueKeys: ['CAPA-1'] } } });
     expect(await listOpenReviews(deps)).toEqual({ ok: true, issues: ['CAPA-1'] });
   });
+  test('evidence hides issues the user cannot see', async () => {
+    jira.hidden.add('NCR-1');
+    const r = (await getRiskEvidence(deps, { fmeaId, riskLineageId: toolWear })) as unknown as { links: { issueKey: string }[]; hiddenIssues: number };
+    expect(r.links.map((l) => l.issueKey)).toEqual(['CAPA-1']);
+    expect(r.hiddenIssues).toBe(1);
+  });
   test('unknown FMEA gives a message, not a throw', async () => {
     expect(await getRiskEvidence(deps, { fmeaId: 'nope', riskLineageId: toolWear })).toMatchObject({ ok: false });
   });

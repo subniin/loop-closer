@@ -4,7 +4,7 @@ export function chunkRows<T>(rows: T[], maxBytes = 900_000): T[][] {
   let cur: T[] = [];
   let size = 2;
   for (const r of rows) {
-    const n = JSON.stringify(r).length + 1;
+    const n = Buffer.byteLength(JSON.stringify(r)) + 1;
     if (cur.length && size + n > maxBytes) { out.push(cur); cur = []; size = 2; }
     cur.push(r);
     size += n;

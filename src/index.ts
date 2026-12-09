@@ -7,7 +7,7 @@ import { ForgeJiraClient } from './jira/jiraClient';
 import * as capa from './services/capaService';
 import type { Deps } from './services/deps';
 import * as fmea from './services/fmeaService';
-import { assertCanSeeIssue, assertRole, DEFAULT_ROLES, type Role } from './services/permissions';
+import { assertCanSeeIssue, assertRole, DEFAULT_ROLES, redactSignals, type Role } from './services/permissions';
 import { recompute } from './services/signalService';
 import { SqlStore } from './store/sqlStore';
 import { onConnectionChange as twgOnConnectionChange, publishRevision } from './twg/connector';
@@ -25,12 +25,21 @@ const CONFIG_KEYS = ['apRules', 'signalConfig', 'roles'] as const;
 
 const resolver = new Resolver();
 
+/** Issue-scoped calls must name the issue; its visibility was checked in define(). */
+const requireIssue = (p: Record<string, any>): string => {
+  if (typeof p.issueKey !== 'string' || !p.issueKey) throw Object.assign(new Error('issueKey is required'), { type: 'validation' });
+  return p.issueKey;
+};
+
 /** Register a resolver with a role check; errors come back as { error } so the UI can show them. */
 function define(key: string, role: Role, fn: (deps: Deps, p: Record<string, any>, accountId: string) => Promise<unknown>) {
   resolver.define(key, async (req) => {
     const deps = makeDeps();
     const accountId = req.context.accountId as string;
-    const payload = (req.payload ?? {}) as Record<string, any>;
+    const payload = { ...((req.payload ?? {}) as Record<string, any>) };
+    // In the issue panel the issue comes from Jira's context, not from the caller.
+    const ctxIssue = (req.context as { extension?: { issue?: { key?: string } } }).extension?.issue?.key;
+    if (ctxIssue) payload.issueKey = ctxIssue;
     try {
       await assertRole(deps, accountId, role);
       if (typeof payload.issueKey === 'string') await assertCanSeeIssue(deps, payload.issueKey);
@@ -56,7 +65,7 @@ define('createDraft', 'write', (d, p, acc) => fmea.createDraft(d, p.fmeaId, acc)
 define('saveDraft', 'write', (d, p) => fmea.saveDraft(d, p.revisionId, p.snapshot as Snapshot));
 define('approveDraft', 'approve', async (d, p, acc) => {
   const rev = await fmea.approveDraft(d, p.revisionId, acc);
-  await recompute(d, rev.fmeaId);
+  await capa.recomputeQuietly(d, rev.fmeaId);
   return rev;
 });
 define('diff', 'read', (d, p) => fmea.diff(d, p.fromRevisionId, p.toRevisionId));
@@ -65,14 +74,14 @@ define('diff', 'read', (d, p) => fmea.diff(d, p.fromRevisionId, p.toRevisionId))
 define('getPanel', 'read', (d, p) => capa.getPanel(d, p.issueKey));
 define('saveEightD', 'write', (d, p) => capa.saveEightD(d, p.issueKey, p.eightD));
 define('linkIssue', 'write', async (d, p) => {
-  const link = await capa.linkIssue(d, { issueKey: p.issueKey, fmeaId: p.fmeaId, riskLineageId: p.riskLineageId, source: 'manual' });
-  await recompute(d, p.fmeaId);
+  const link = await capa.linkIssue(d, { issueKey: requireIssue(p), fmeaId: p.fmeaId, riskLineageId: p.riskLineageId, source: 'manual' });
+  await capa.recomputeQuietly(d, p.fmeaId);
   return link;
 });
-define('unlinkIssue', 'write', (d, p) => capa.unlinkIssue(d, p.linkId));
+define('unlinkIssue', 'write', (d, p) => capa.unlinkIssue(d, p.linkId, requireIssue(p)));
 define('suggest', 'write', (d, p) => capa.suggest(d, p.issueKey, 'panel'));
-define('approveProposal', 'approve', (d, p, acc) => capa.approveProposal(d, p.proposalId, p.edits ?? null, acc));
-define('rejectProposal', 'approve', (d, p) => capa.rejectProposal(d, p.proposalId));
+define('approveProposal', 'approve', (d, p, acc) => capa.approveProposal(d, p.proposalId, p.edits ?? null, acc, requireIssue(p)));
+define('rejectProposal', 'approve', (d, p) => capa.rejectProposal(d, p.proposalId, requireIssue(p)));
 define('markNoChange', 'approve', (d, p) => capa.markNoChange(d, p.issueKey, p.reason ?? ''));
 define('getCandidates', 'read', async (d, p) => {
   const f = await fmea.mustFmea(d, p.fmeaId);
@@ -86,8 +95,8 @@ define('getCandidates', 'read', async (d, p) => {
 // Dashboard and settings
 define('getDashboard', 'read', async (d, p) => {
   const ids = p.fmeaId ? [p.fmeaId as string] : (await d.store.listFmeas()).map((f) => f.id);
-  for (const id of ids) await recompute(d, id);
-  return d.store.listSignals(p.fmeaId);
+  for (const id of ids) await capa.recomputeQuietly(d, id);
+  return redactSignals(d, await d.store.listSignals(p.fmeaId));
 });
 define('publishAll', 'approve', async (d) => {
   for (const f of await d.store.listFmeas()) if (f.currentRevisionId) await d.publish?.(f.id, f.currentRevisionId);

@@ -10,6 +10,11 @@ describe('chunkRows', () => {
     expect(chunks.flat()).toEqual(rows);
     expect(Math.max(...chunks.map((c) => JSON.stringify(c).length))).toBeLessThanOrEqual(900_000);
   });
+  test('size is measured in UTF-8 bytes (Korean text is 3 bytes per character)', () => {
+    const rows = Array.from({ length: 1000 }, () => ({ text: '공구마모'.repeat(100) }));
+    const max = Math.max(...chunkRows(rows).map((c) => Buffer.byteLength(JSON.stringify(c))));
+    expect(max).toBeLessThanOrEqual(900_000);
+  });
   test('empty input gives no chunks', () => {
     expect(chunkRows([])).toEqual([]);
   });
@@ -39,4 +44,11 @@ describe('MemoryStore', () => {
     await st.setConfig('x', 9);
     expect(await st.getConfig('x', 7)).toBe(9);
   });
+});
+
+import { byCreated, byRevision } from '../../src/store/store';
+test('records saved before createdAt existed still sort (by label / id)', () => {
+  const old = (revLabel: string) => ({ id: revLabel.toLowerCase(), revLabel } as never);
+  expect([old('C'), old('AA'), old('B')].sort(byRevision).map((r: { revLabel: string }) => r.revLabel)).toEqual(['B', 'C', 'AA']);
+  expect([{ id: 'b' }, { id: 'a' }].sort(byCreated as never).map((r) => r.id)).toEqual(['a', 'b']);
 });

@@ -3,7 +3,8 @@ import { MemoryStore } from '../../src/store/memoryStore';
 import { FakeJira } from '../../src/jira/fakeJira';
 import { ConflictError, ValidationError } from '../../src/services/errors';
 import { approveDraft, createDraft, diff, importCsv, saveDraft } from '../../src/services/fmeaService';
-import { approveProposal, draftProposal, getPanel, linkIssue, markNoChange, saveEightD, suggest, unlinkIssue } from '../../src/services/capaService';
+import { approveProposal, draftProposal, getPanel, linkIssue, markNoChange, rejectProposal, saveEightD, suggest, unlinkIssue } from '../../src/services/capaService';
+import { ForbiddenError } from '../../src/services/errors';
 import { recompute } from '../../src/services/signalService';
 import type { Deps } from '../../src/services/deps';
 import { CALIPER_CSV, NOW, seqIds } from '../fixtures';
@@ -82,7 +83,7 @@ describe('CAPA gate', () => {
     expect(await jira.getIssueProperty('CAPA-1', 'loopcloser.review')).toEqual({ status: 'pending' });
     const p = await suggest(deps, 'CAPA-1', 'panel');
     expect(p.changes).toEqual([expect.objectContaining({ kind: 'rate', o: 5, d: 5 })]);
-    const rev = await approveProposal(deps, p.id, null, 'acc1');
+    const rev = await approveProposal(deps, p.id, null, 'acc1', p.issueKey);
     expect(rev).toMatchObject({ revLabel: 'B', status: 'approved', sourceIssueKey: 'CAPA-1' });
     expect(await jira.getIssueProperty('CAPA-1', 'loopcloser.review')).toEqual({ status: 'done', revision: 'B' });
     expect((await store.readSnapshot(rev.id)).cp.length).toBeGreaterThan(0);
@@ -92,9 +93,9 @@ describe('CAPA gate', () => {
     await evidence();
     const p = await suggest(deps, 'CAPA-1', 'panel');
     const old = await suggest(deps, 'CAPA-1', 'panel');
-    await approveProposal(deps, p.id, null, 'acc1');
+    await approveProposal(deps, p.id, null, 'acc1', p.issueKey);
     const before = (await store.listRevisions(fmeaId)).length;
-    await expect(approveProposal(deps, old.id, null, 'acc1')).rejects.toBeInstanceOf(ConflictError);
+    await expect(approveProposal(deps, old.id, null, 'acc1', old.issueKey)).rejects.toBeInstanceOf(ConflictError);
     expect((await store.listRevisions(fmeaId)).length).toBe(before);
   });
   test('agent drafts are range-checked; human edits are not', async () => {
@@ -103,7 +104,7 @@ describe('CAPA gate', () => {
     await expect(draftProposal(deps, { issueKey: 'CAPA-1', fmeaId, changes: [{ kind: 'rate', riskLineageId: toolWear, o: 4, rationale: '' }] })).rejects.toBeInstanceOf(ValidationError);
     const p = await draftProposal(deps, { issueKey: 'CAPA-1', fmeaId, changes: [{ kind: 'rate', riskLineageId: toolWear, o: 6, d: 5, rationale: 'r' }] });
     expect(p).toMatchObject({ status: 'draft', source: 'agent' });
-    const rev = await approveProposal(deps, p.id, [{ kind: 'rate', riskLineageId: toolWear, o: 4, rationale: 'engineer judgment' }], 'acc1');
+    const rev = await approveProposal(deps, p.id, [{ kind: 'rate', riskLineageId: toolWear, o: 4, rationale: 'engineer judgment' }], 'acc1', p.issueKey);
     expect((await store.readSnapshot(rev.id)).risks.find((r) => r.lineageId === toolWear)!.o).toBe(4);
   });
   test('unlinking the last link clears a pending gate; duplicate links collapse', async () => {
@@ -113,7 +114,7 @@ describe('CAPA gate', () => {
     const links = await store.listLinksByIssue('CAPA-9');
     expect(links).toHaveLength(1);
     expect(await jira.getIssueProperty('CAPA-9', 'loopcloser.review')).toEqual({ status: 'pending' });
-    await unlinkIssue(deps, links[0].id);
+    await unlinkIssue(deps, links[0].id, 'CAPA-9');
     expect(await jira.getIssueProperty('CAPA-9', 'loopcloser.review')).toBeNull();
   });
   test('only CAPAs are gated; NCR evidence links never block closing', async () => {
@@ -137,6 +138,60 @@ describe('CAPA gate', () => {
     const p = await suggest(deps, 'CAPA-7', 'panel');
     expect(p.fmeaId).toBe(fmeaId);
     expect(p.changes).toEqual([]);
+  });
+});
+
+describe('review fixes', () => {
+  test('ids are bound to the issue the user is on (IDOR)', async () => {
+    await evidence();
+    const p = await suggest(deps, 'CAPA-1', 'panel');
+    await expect(approveProposal(deps, p.id, null, 'acc1', 'OTHER-1')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(rejectProposal(deps, p.id, 'OTHER-1')).rejects.toBeInstanceOf(ForbiddenError);
+    const [link] = await store.listLinksByIssue('CAPA-1');
+    await expect(unlinkIssue(deps, link.id, 'OTHER-1')).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await store.listLinksByIssue('CAPA-1')).toHaveLength(1);
+  });
+  test('decided proposals cannot be rejected', async () => {
+    await evidence();
+    const p = await suggest(deps, 'CAPA-1', 'panel');
+    await approveProposal(deps, p.id, null, 'acc1', 'CAPA-1');
+    await expect(rejectProposal(deps, p.id, 'CAPA-1')).rejects.toBeInstanceOf(ValidationError);
+  });
+  test('revisions and proposals list in creation order even with random ids', async () => {
+    const ids = ['z9', 'a1', 'm5', 'b2', 'y8', 'c3', 'x7', 'd4', 'w6', 'e5', 'v5', 'f6', 'u4', 'g7', 't3', 'h8', 's2', 'i9', 'r1', 'j0'];
+    let i = 0;
+    deps.newId = () => `${ids[i % ids.length]}-${i++}`;
+    const d1 = await createDraft(deps, fmeaId, 'acc1');
+    await approveDraft(deps, d1, 'acc1');
+    const d2 = await createDraft(deps, fmeaId, 'acc1');
+    expect((await store.listRevisions(fmeaId)).map((r) => r.revLabel)).toEqual(['A', 'B', 'C']);
+    expect((await store.listRevisions(fmeaId)).at(-1)!.id).toBe(d2);
+  });
+  test('approval loses a race cleanly: compare-and-swap on the current revision', async () => {
+    await evidence();
+    const p = await suggest(deps, 'CAPA-1', 'panel');
+    const before = (await store.getFmea(fmeaId))!;
+    await store.setCurrentRevision(fmeaId, before.currentRevisionId, 'someone-else');
+    const realGet = store.getFmea.bind(store);
+    store.getFmea = async (id: string) => (id === fmeaId ? before : realGet(id)); // stale read, as in a race
+    await expect(approveProposal(deps, p.id, null, 'acc1', 'CAPA-1')).rejects.toBeInstanceOf(ConflictError);
+    store.getFmea = realGet;
+    expect((await store.getFmea(fmeaId))!.currentRevisionId).toBe('someone-else');
+    expect((await store.listRevisions(fmeaId)).filter((r) => r.sourceIssueKey === 'CAPA-1')).toEqual([]);
+    expect(await jira.getIssueProperty('CAPA-1', 'loopcloser.review')).toEqual({ status: 'pending' });
+  });
+  test('a Jira failure after commit does not turn a successful approval into an error', async () => {
+    await evidence();
+    const p = await suggest(deps, 'CAPA-1', 'panel');
+    jira.getResolution = async () => { throw new Error('Jira 400'); };
+    await expect(approveProposal(deps, p.id, null, 'acc1', 'CAPA-1')).resolves.toMatchObject({ status: 'approved' });
+  });
+  test('a CAPA closed after its own FMEA revision is not stale', async () => {
+    await evidence();
+    const p = await suggest(deps, 'CAPA-1', 'panel');
+    await approveProposal(deps, p.id, null, 'acc1', 'CAPA-1');
+    jira.resolutions['CAPA-1'] = '2026-12-10T10:00:00.000+0000';
+    expect((await recompute(deps, fmeaId)).some((s) => s.kind === 'STALE_AFTER_CAPA')).toBe(false);
   });
 });
 

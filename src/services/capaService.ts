@@ -4,9 +4,10 @@ import { nextRevLabel } from '../domain/revLabel';
 import { applyProposal, cloneSnapshot } from '../domain/snapshot';
 import type { LinkedIssue, Proposal, ProposalChange, Revision } from '../domain/types';
 import type { Deps } from './deps';
-import { ConflictError, ValidationError } from './errors';
+import { ConflictError, ForbiddenError, ValidationError } from './errors';
 import { apRules, commitRevision, mustFmea, mustRevision } from './fmeaService';
 import { recompute, signalConfig } from './signalService';
+export { recomputeQuietly };
 
 export const REVIEW_PROP = 'loopcloser.review';
 export const EIGHT_D_PROP = 'loopcloser.8d';
@@ -53,22 +54,28 @@ export async function linkIssue(deps: Deps, input: { issueKey: string; fmeaId: s
   return link;
 }
 
-/** Remove a link; if it was the last one and review is still pending, release the gate. */
-export async function unlinkIssue(deps: Deps, linkId: string): Promise<void> {
-  const link = await findLink(deps, linkId);
-  await deps.store.deleteLink(linkId);
+/** Remove a link of this issue; if it was the last one and review is still pending, release the gate. */
+export async function unlinkIssue(deps: Deps, linkId: string, issueKey: string): Promise<void> {
+  const link = await deps.store.getLink(linkId);
   if (!link) return;
+  if (link.issueKey !== issueKey) throw new ForbiddenError('That link belongs to another issue');
+  await deps.store.deleteLink(linkId);
   const left = await deps.store.listLinksByIssue(link.issueKey);
   const review = await deps.jira.getIssueProperty<ReviewState>(link.issueKey, REVIEW_PROP);
   if (!left.length && review?.status === 'pending') await deps.jira.deleteIssueProperty(link.issueKey, REVIEW_PROP);
 }
 
-async function findLink(deps: Deps, linkId: string): Promise<LinkedIssue | null> {
-  for (const f of await deps.store.listFmeas()) {
-    const hit = (await deps.store.listLinksByFmea(f.id)).find((l) => l.id === linkId);
-    if (hit) return hit;
-  }
-  return null;
+/** Recalculate signals without letting a Jira hiccup turn a committed change into an error. */
+async function recomputeQuietly(deps: Deps, fmeaId: string) {
+  await recompute(deps, fmeaId).catch((e) => console.error('recompute failed', e));
+}
+
+async function mustOwnProposal(deps: Deps, proposalId: string, issueKey: string): Promise<Proposal> {
+  const p = await deps.store.getProposal(proposalId);
+  if (!p) throw new ValidationError([`Proposal ${proposalId} not found`]);
+  if (p.issueKey !== issueKey) throw new ForbiddenError('That proposal belongs to another issue');
+  if (p.status !== 'draft') throw new ValidationError(['Proposal was already decided']);
+  return p;
 }
 
 /** Rule-based proposal for an issue (the no-Rovo path). */
@@ -94,7 +101,7 @@ export async function suggest(deps: Deps, issueKey: string, source: Proposal['so
   const f = await mustFmea(deps, fmeaId);
   const snap = await deps.store.readSnapshot(f.currentRevisionId!);
   const changes = buildSuggestion(snap, rows, await deps.store.listLinksByFmea(fmeaId), deps.now(), await signalConfig(deps));
-  const p: Proposal = { id: deps.newId(), issueKey, fmeaId, baseRevisionId: f.currentRevisionId!, changes, status: 'draft', source };
+  const p: Proposal = { id: deps.newId(), issueKey, fmeaId, baseRevisionId: f.currentRevisionId!, changes, status: 'draft', source, createdAt: deps.now().toISOString() };
   await deps.store.saveProposal(p);
   return p;
 }
@@ -106,16 +113,14 @@ export async function draftProposal(deps: Deps, input: { issueKey: string; fmeaI
   const snap = await deps.store.readSnapshot(f.currentRevisionId);
   const errors = validateChanges(input.changes, snap, await deps.store.listLinksByFmea(f.id), deps.now(), await signalConfig(deps), true);
   if (errors.length) throw new ValidationError(errors);
-  const p: Proposal = { id: deps.newId(), issueKey: input.issueKey, fmeaId: f.id, baseRevisionId: f.currentRevisionId, changes: input.changes, status: 'draft', source: 'agent' };
+  const p: Proposal = { id: deps.newId(), issueKey: input.issueKey, fmeaId: f.id, baseRevisionId: f.currentRevisionId, changes: input.changes, status: 'draft', source: 'agent', createdAt: deps.now().toISOString() };
   await deps.store.saveProposal(p);
   return p;
 }
 
 /** Human approval: creates the next FMEA revision, re-derives the control plan, closes the gate. */
-export async function approveProposal(deps: Deps, proposalId: string, edits: ProposalChange[] | null, accountId: string): Promise<Revision> {
-  const p = await deps.store.getProposal(proposalId);
-  if (!p) throw new ValidationError([`Proposal ${proposalId} not found`]);
-  if (p.status !== 'draft') throw new ValidationError(['Proposal was already decided']);
+export async function approveProposal(deps: Deps, proposalId: string, edits: ProposalChange[] | null, accountId: string, issueKey: string): Promise<Revision> {
+  const p = await mustOwnProposal(deps, proposalId, issueKey);
   const f = await mustFmea(deps, p.fmeaId);
   if (p.baseRevisionId !== f.currentRevisionId) throw new ConflictError('This FMEA changed since the proposal was made. Click Suggest revision again.');
   const changes = edits ?? p.changes;
@@ -126,15 +131,16 @@ export async function approveProposal(deps: Deps, proposalId: string, edits: Pro
   const label = nextRevLabel((await mustRevision(deps, p.baseRevisionId)).revLabel);
   const rev = await commitRevision(deps, f, {
     id: deps.newId(), fmeaId: f.id, revLabel: label, status: 'draft', baseRevisionId: p.baseRevisionId,
-    createdBy: accountId, approvedBy: null, approvedAt: null, sourceIssueKey: p.issueKey,
+    createdBy: accountId, approvedBy: null, approvedAt: null, sourceIssueKey: p.issueKey, createdAt: deps.now().toISOString(),
   }, next, accountId);
   await deps.store.updateProposal(p.id, { status: 'approved', changes });
   await deps.jira.setIssueProperty(p.issueKey, REVIEW_PROP, { status: 'done', revision: label });
-  await recompute(deps, f.id);
+  await recomputeQuietly(deps, f.id);
   return rev;
 }
 
-export async function rejectProposal(deps: Deps, proposalId: string): Promise<void> {
+export async function rejectProposal(deps: Deps, proposalId: string, issueKey: string): Promise<void> {
+  await mustOwnProposal(deps, proposalId, issueKey);
   await deps.store.updateProposal(proposalId, { status: 'rejected' });
 }
 

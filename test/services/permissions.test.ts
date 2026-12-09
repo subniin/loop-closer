@@ -39,3 +39,17 @@ describe('assertCanSeeIssue', () => {
     await expect(assertCanSeeIssue(deps, 'CAPA-1')).resolves.toBeUndefined();
   });
 });
+
+import { redactSignals } from '../../src/services/permissions';
+describe('redactSignals', () => {
+  test('issue keys the user cannot see are removed from signal details', async () => {
+    const { jira, deps } = make();
+    jira.hidden.add('SEC-1');
+    const out = await redactSignals(deps, [
+      { kind: 'D_OVERRATED', fmeaId: 'f', riskLineageId: 'r', detail: { issueKeys: ['QC-1', 'SEC-1'], d: 3 } },
+      { kind: 'STALE_AFTER_CAPA', fmeaId: 'f', riskLineageId: 'r', detail: { issueKey: 'SEC-1', closedAt: 'x' } },
+    ]);
+    expect(out[0].detail).toEqual({ issueKeys: ['QC-1'], hiddenIssues: 1, d: 3 });
+    expect(out[1].detail).toEqual({ issueKey: null, hiddenIssues: 1, closedAt: 'x' });
+  });
+});

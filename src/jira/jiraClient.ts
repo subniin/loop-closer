@@ -43,16 +43,18 @@ export class ForgeJiraClient implements JiraClient {
     const { fields } = (await res.json()) as { fields: { summary: string; description: unknown } };
     return { summary: fields.summary, description: adfText(fields.description).replace(/\s+/g, ' ').trim() };
   }
+  /** Bulk fetch tolerates deleted or moved keys (they are reported, not fatal). */
   async getResolution(keys: string[]) {
     const out: Record<string, string | null> = {};
-    if (!keys.length) return out;
-    const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jql: `key in (${keys.join(',')})`, fields: ['resolutiondate'], maxResults: 100 }),
-    });
-    if (!res.ok) throw new Error(`Jira ${res.status} searching resolutions`);
-    const { issues } = (await res.json()) as { issues: { key: string; fields: { resolutiondate: string | null } }[] };
-    for (const i of issues) out[i.key] = i.fields.resolutiondate;
+    for (let i = 0; i < keys.length; i += 100) {
+      const res = await api.asApp().requestJira(route`/rest/api/3/issue/bulkfetch`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ issueIdsOrKeys: keys.slice(i, i + 100), fields: ['resolutiondate'] }),
+      });
+      if (!res.ok) throw new Error(`Jira ${res.status} reading resolutions`);
+      const { issues } = (await res.json()) as { issues: { key: string; fields: { resolutiondate: string | null } }[] };
+      for (const issue of issues) out[issue.key] = issue.fields.resolutiondate;
+    }
     return out;
   }
   async userGroups(accountId: string) {

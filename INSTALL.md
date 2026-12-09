@@ -12,6 +12,9 @@
 - Verified end to end 2026-12-09 on project QC (Approved → Done): property `pending` → HTTP 400 with the gate message; `done` → 204.
 - Verified 2026-12-09 with `POST /rest/api/3/expression/evaluate` on the demo site: property absent → true, `{"status":"pending"}` → false, `{"status":"done"}` → true.
 
+## Known limitation (by design, spec §6.4)
+- The gate reads the issue property `loopcloser.review`. A user with Edit Issue permission can change issue properties through the REST API and so bypass the gate. Loop Closer keeps the authoritative record (revisions with source issue, approver, time) in its own storage, so a bypass is visible in the FMEA revision history. A function-based validator that reads Forge SQL would close this gap.
+
 ## JQL
 - `loopCloserStatus = pending` lists CAPAs waiting for FMEA review (entity property index `loopcloser-review-index`). Verified: returns QC-1 after linking.
 

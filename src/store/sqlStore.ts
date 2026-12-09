@@ -2,7 +2,8 @@ import { sql } from '@forge/sql';
 import type { Fmea, LinkedIssue, Proposal, Revision, Signal, Snapshot } from '../domain/types';
 import { chunkRows } from './chunk';
 import { runMigrations } from './migrations';
-import { emptySnapshot, SNAPSHOT_KINDS, type Store } from './store';
+import { byCreated, byRevision, emptySnapshot, SNAPSHOT_KINDS, type Store } from './store';
+import type { UpdateQueryResponse } from '@forge/sql';
 
 type Row = { data: string };
 
@@ -29,9 +30,17 @@ export class SqlStore implements Store {
     await this.q('UPDATE fmea SET data = ? WHERE id = ?', JSON.stringify({ ...cur, ...patch }), id);
   }
 
+  async setCurrentRevision(fmeaId: string, expected: string | null, next: string) {
+    await runMigrations();
+    const res = await sql
+      .prepare<UpdateQueryResponse>("UPDATE fmea SET data = JSON_SET(data, '$.currentRevisionId', ?) WHERE id = ? AND JSON_EXTRACT(data, '$.currentRevisionId') <=> CAST(? AS JSON)")
+      .bindParams(next, fmeaId, JSON.stringify(expected))
+      .execute();
+    return (res.rows as UpdateQueryResponse).affectedRows === 1;
+  }
   async createRevision(r: Revision) { await this.q('INSERT INTO fmea_revision (id, fmea_id, data) VALUES (?, ?, ?)', r.id, r.fmeaId, JSON.stringify(r)); }
   getRevision(id: string) { return this.one<Revision>('SELECT data FROM fmea_revision WHERE id = ?', id); }
-  listRevisions(fmeaId: string) { return this.many<Revision>('SELECT data FROM fmea_revision WHERE fmea_id = ? ORDER BY id', fmeaId); }
+  async listRevisions(fmeaId: string) { return (await this.many<Revision>('SELECT data FROM fmea_revision WHERE fmea_id = ?', fmeaId)).sort(byRevision); }
   async updateRevision(id: string, patch: Partial<Revision>) {
     const cur = await this.getRevision(id);
     await this.q('UPDATE fmea_revision SET data = ? WHERE id = ?', JSON.stringify({ ...cur, ...patch }), id);
@@ -63,13 +72,14 @@ export class SqlStore implements Store {
     else await this.q('INSERT INTO issue_link (id, issue_key, fmea_id, risk_lineage_id, data) VALUES (?, ?, ?, ?, ?)', stored.id, l.issueKey, l.fmeaId, l.riskLineageId, JSON.stringify(stored));
     return stored;
   }
+  getLink(id: string) { return this.one<LinkedIssue>('SELECT data FROM issue_link WHERE id = ?', id); }
   async deleteLink(id: string) { await this.q('DELETE FROM issue_link WHERE id = ?', id); }
   listLinksByFmea(fmeaId: string) { return this.many<LinkedIssue>('SELECT data FROM issue_link WHERE fmea_id = ?', fmeaId); }
   listLinksByIssue(issueKey: string) { return this.many<LinkedIssue>('SELECT data FROM issue_link WHERE issue_key = ?', issueKey); }
 
   async saveProposal(p: Proposal) { await this.q('INSERT INTO proposal (id, issue_key, data) VALUES (?, ?, ?)', p.id, p.issueKey, JSON.stringify(p)); }
   getProposal(id: string) { return this.one<Proposal>('SELECT data FROM proposal WHERE id = ?', id); }
-  listProposalsByIssue(issueKey: string) { return this.many<Proposal>('SELECT data FROM proposal WHERE issue_key = ? ORDER BY id', issueKey); }
+  async listProposalsByIssue(issueKey: string) { return (await this.many<Proposal>('SELECT data FROM proposal WHERE issue_key = ?', issueKey)).sort(byCreated); }
   async updateProposal(id: string, patch: Partial<Proposal>) {
     const cur = await this.getProposal(id);
     await this.q('UPDATE proposal SET data = ? WHERE id = ?', JSON.stringify({ ...cur, ...patch }), id);

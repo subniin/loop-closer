@@ -1,8 +1,9 @@
 import { candidateRows } from '../domain/mapping';
+import type { types } from '@forge/teamwork-graph';
 import type { Fmea, Revision, Snapshot } from '../domain/types';
 
 /** Teamwork Graph `atlassian:document` objects, one per FMEA risk row, so Rovo Search/Chat can find them. */
-export function buildRiskDocuments(fmea: Fmea, rev: Revision, s: Snapshot, appUrl: string, seq: number) {
+export function buildRiskDocuments(fmea: Fmea, rev: Revision, s: Snapshot, appUrl: string, seq: number): types.DocumentObject[] {
   const rows = candidateRows(s);
   const at = rev.approvedAt ?? new Date().toISOString();
   return s.risks.map((r) => {
@@ -22,8 +23,14 @@ export function buildRiskDocuments(fmea: Fmea, rev: Revision, s: Snapshot, appUr
       url: appUrl,
       createdAt: at,
       lastUpdatedAt: at,
-      permissions: [{ accessControls: [{ principals: [{ type: 'ATLASSIAN_WORKSPACE' }] }] }],
-      'atlassian:document': { type: { category: 'document' }, content: { mimeType: 'text/plain', text } },
-    } as Record<string, unknown> & { id: string };
+      permissions: [{ accessControls: [{ principals: [{ type: 'ATLASSIAN_WORKSPACE' as const }] }] }],
+      'atlassian:document': { type: { category: 'DOCUMENT' as const }, content: { mimeType: 'text/plain', text } },
+    };
   });
+}
+
+/** External ids of rows that existed before but not after (to delete from the graph). */
+export function removedRowIds(fmeaId: string, before: Snapshot, after: Snapshot): string[] {
+  const keep = new Set(after.risks.map((r) => r.lineageId));
+  return before.risks.filter((r) => !keep.has(r.lineageId)).map((r) => `${fmeaId}:${r.lineageId}`);
 }

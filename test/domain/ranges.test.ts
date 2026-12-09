@@ -27,12 +27,26 @@ describe('validateChanges', () => {
   test('ratings must be integers 1-10', () => {
     expect(validateChanges([{ kind: 'rate', riskLineageId: toolWear, o: 11, rationale: '' }], snap, links, NOW, CFG, false)).toEqual(['O must be an integer 1-10']);
     expect(validateChanges([{ kind: 'rate', riskLineageId: toolWear, o: 4.5, rationale: '' }], snap, links, NOW, CFG, false)).toEqual(['O must be an integer 1-10']);
-    expect(validateChanges([{ kind: 'addCause', fmLineageId: 'x', text: 't', o: 0, d: 3, prevention: '', detection: '', rationale: '' }], snap, links, NOW, CFG, false)).toEqual(['O must be an integer 1-10']);
+    expect(validateChanges([{ kind: 'addCause', fmLineageId: snap.failures.find((f) => f.role === 'FM')!.lineageId, text: 't', o: 0, d: 3, prevention: '', detection: '', rationale: '' }], snap, links, NOW, CFG, false)).toEqual(['O must be an integer 1-10']);
   });
   test('human edit below range is allowed when range not enforced', () => {
     expect(validateChanges([{ kind: 'rate', riskLineageId: toolWear, o: 4, rationale: '' }], snap, links, NOW, CFG, false)).toEqual([]);
   });
+  test('addControl must target a known row with prevention/detection and text', () => {
+    expect(validateChanges([{ kind: 'addControl', riskLineageId: toolWear, control: 'o' as 'prevention', text: 'x', rationale: '' }], snap, links, NOW, CFG, false)).toEqual(['control must be "prevention" or "detection"']);
+    expect(validateChanges([{ kind: 'addControl', riskLineageId: toolWear, control: 'detection', text: ' ', rationale: '' }], snap, links, NOW, CFG, false)).toEqual(['text is required']);
+    expect(validateChanges([{ kind: 'addControl', riskLineageId: 'nope', control: 'detection', text: 'x', rationale: '' }], snap, links, NOW, CFG, false)).toEqual(['Unknown risk lineage nope']);
+  });
+  test('addCause needs a known failure mode, text and both ratings', () => {
+    const fm = snap.failures.find((f) => f.role === 'FM')!.lineageId;
+    expect(validateChanges([{ kind: 'addCause', fmLineageId: fm, text: 'x', d: 3, prevention: '', detection: '', rationale: '' } as never], snap, links, NOW, CFG, false)).toEqual(['O must be an integer 1-10']);
+    expect(validateChanges([{ kind: 'addCause', fmLineageId: 'nope', text: 'x', o: 3, d: 3, prevention: '', detection: '', rationale: '' }], snap, links, NOW, CFG, false)).toEqual(['Unknown FM lineage nope']);
+  });
+  test('agent may not lower a rating; engineers may', () => {
+    expect(validateChanges([{ kind: 'rate', riskLineageId: wrongOffset, o: 1, rationale: '' }], snap, links, NOW, CFG, true)).toEqual([`Proposed O 1 lowers the current rating 2 for ${wrongOffset}; only an engineer can lower ratings`]);
+    expect(validateChanges([{ kind: 'rate', riskLineageId: wrongOffset, o: 1, rationale: '' }], snap, links, NOW, CFG, false)).toEqual([]);
+  });
   test('rows without evidence accept any valid rating', () => {
-    expect(validateChanges([{ kind: 'rate', riskLineageId: wrongOffset, o: 1, d: 1, rationale: '' }], snap, links, NOW, CFG, true)).toEqual([]);
+    expect(validateChanges([{ kind: 'rate', riskLineageId: wrongOffset, o: 3, d: 9, rationale: '' }], snap, links, NOW, CFG, true)).toEqual([]);
   });
 });

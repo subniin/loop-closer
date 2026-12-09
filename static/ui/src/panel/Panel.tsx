@@ -63,11 +63,12 @@ export function Panel({ issueKey }: { issueKey: string }) {
 
       <h3>FMEA revision</h3>
       {draft
-        ? <ProposalView proposal={draft} snap={snaps.get(draft.fmeaId)} rows={rows}
+        ? <ProposalView key={draft.id} proposal={draft} snap={snaps.get(draft.fmeaId)} rows={rows}
+            stale={fmeas.find((f) => f.id === draft.fmeaId)?.currentRevisionId !== draft.baseRevisionId}
             onApprove={(edits) => act(() => call('approveProposal', { issueKey, proposalId: draft.id, edits }), 'FMEA revision approved. Control plan re-derived.')()}
             onReject={() => act(() => call('rejectProposal', { issueKey, proposalId: draft.id }), 'Proposal rejected.')()} />
         : <div className="row">
-            <Action kind="primary" onClick={act(() => call('suggest', { issueKey }))}>Suggest revision</Action>
+            <Action kind="primary" onClick={act(() => call('suggest', { issueKey }), 'Suggestion ready below.')}>Suggest revision</Action>
             <span className="muted">or ask the Loop Closer agent in Rovo.</span>
           </div>}
       {panel.review?.status !== 'done' && (

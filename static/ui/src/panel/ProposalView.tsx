@@ -3,7 +3,7 @@ import type { Proposal, ProposalChange, Snapshot } from '../shared/types';
 import { rowPath, type SheetRow } from '../shared/rows';
 import { Action, Banner, RatingSelect } from '../shared/ui';
 
-export function ProposalView({ proposal, snap, rows, onApprove, onReject }: { proposal: Proposal; snap?: Snapshot; rows: Map<string, SheetRow>; onApprove: (edits: ProposalChange[] | null) => Promise<void>; onReject: () => Promise<void> }) {
+export function ProposalView({ proposal, snap, rows, stale, onApprove, onReject }: { proposal: Proposal; snap?: Snapshot; rows: Map<string, SheetRow>; stale: boolean; onApprove: (edits: ProposalChange[] | null) => Promise<void>; onReject: () => Promise<void> }) {
   const [changes, setChanges] = useState<ProposalChange[]>(proposal.changes);
   const edited = JSON.stringify(changes) !== JSON.stringify(proposal.changes);
   const row = (lineageId: string) => rows.get(`${proposal.fmeaId}|${lineageId}`);
@@ -14,7 +14,7 @@ export function ProposalView({ proposal, snap, rows, onApprove, onReject }: { pr
       <div className="spread">
         <strong>Proposed revision {proposal.source === 'agent' ? '(drafted by Rovo agent)' : '(rule-based suggestion)'}</strong>
       </div>
-      {!snap && <Banner kind="warning">The FMEA changed; reject this proposal and suggest again.</Banner>}
+      {(stale || !snap) && <Banner kind="warning">The FMEA has a newer revision than this proposal. Reject it, then click Suggest revision (or ask the agent) again.</Banner>}
       {changes.length === 0 && <p className="muted">The linked evidence does not contradict the current ratings. Approve to record the review as a new revision, or use “No change needed”.</p>}
       <ul>
         {changes.map((c, i) => {
@@ -35,7 +35,7 @@ export function ProposalView({ proposal, snap, rows, onApprove, onReject }: { pr
         })}
       </ul>
       <div className="row">
-        <Action kind="primary" disabled={!snap} onClick={() => onApprove(edited ? changes : null)}>Approve revision</Action>
+        <Action kind="primary" disabled={!snap || stale} onClick={() => onApprove(edited ? changes : null)}>Approve revision</Action>
         <Action kind="subtle" onClick={onReject}>Reject</Action>
         {edited && <span className="muted">Your edits will be applied.</span>}
       </div>

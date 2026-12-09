@@ -1,3 +1,4 @@
+import type { Signal } from '../domain/types';
 import type { Deps } from './deps';
 import { ForbiddenError } from './errors';
 
@@ -19,4 +20,24 @@ export async function assertRole(deps: Deps, accountId: string, role: Role): Pro
 /** The app reads Jira as itself, so check the user can see the issue first. */
 export async function assertCanSeeIssue(deps: Deps, issueKey: string): Promise<void> {
   if (!(await deps.jira.userCanView(issueKey))) throw new ForbiddenError(`You cannot view ${issueKey}`);
+}
+
+/** Signals may name issues; drop the ones this user cannot see and only say how many were hidden. */
+export async function redactSignals(deps: Deps, signals: Signal[]): Promise<Signal[]> {
+  const seen = new Map<string, boolean>();
+  const can = async (k: string) => { if (!seen.has(k)) seen.set(k, await deps.jira.userCanView(k)); return seen.get(k)!; };
+  const out: Signal[] = [];
+  for (const s of signals) {
+    const d = { ...s.detail };
+    if (Array.isArray(d.issueKeys)) {
+      const keys = d.issueKeys as string[];
+      const ok: string[] = [];
+      for (const k of keys) if (await can(k)) ok.push(k);
+      d.issueKeys = ok;
+      if (ok.length < keys.length) d.hiddenIssues = keys.length - ok.length;
+    }
+    if (typeof d.issueKey === 'string' && !(await can(d.issueKey))) { d.issueKey = null; d.hiddenIssues = 1; }
+    out.push({ ...s, detail: d });
+  }
+  return out;
 }

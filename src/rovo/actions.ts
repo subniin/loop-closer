@@ -4,6 +4,7 @@ import type { ProposalChange, SignalKind } from '../domain/types';
 import { draftProposal } from '../services/capaService';
 import type { Deps } from '../services/deps';
 import { mustFmea } from '../services/fmeaService';
+import { redactSignals } from '../services/permissions';
 import { recompute, signalConfig } from '../services/signalService';
 
 // Rovo action handlers. They never throw: Rovo relays { ok: false, message } to the user.
@@ -42,13 +43,17 @@ export const getRiskEvidence = (deps: Deps, p: { fmeaId: string; riskLineageId: 
   const links = await deps.store.listLinksByFmea(f.id);
   const cfg = await signalConfig(deps);
   const now = deps.now();
+  const mine = links.filter((l) => l.riskLineageId === risk.lineageId);
+  const visible = [];
+  for (const l of mine) if (await deps.jira.userCanView(l.issueKey)) visible.push(l);
   return {
     current: { s: risk.s, o: risk.o, d: risk.d, ap: risk.ap, prevention: risk.prevention, detection: risk.detection },
     recentCount: recentCount(links, risk.lineageId, now, cfg),
     windowDays: cfg.windowDays,
-    links: links.filter((l) => l.riskLineageId === risk.lineageId).map(({ issueKey, kind, origin, escaped, occurredAt }) => ({ issueKey, kind, origin, escaped, occurredAt })),
+    links: visible.map(({ issueKey, kind, origin, escaped, occurredAt }) => ({ issueKey, kind, origin, escaped, occurredAt })),
+    hiddenIssues: mine.length - visible.length,
     allowedRange: allowedRange(risk, links, now, cfg),
-    signals: (await recompute(deps, f.id, now)).filter((s) => s.riskLineageId === risk.lineageId),
+    signals: await redactSignals(deps, (await recompute(deps, f.id, now)).filter((s) => s.riskLineageId === risk.lineageId)),
   };
 });
 
@@ -67,7 +72,7 @@ export const draftProposalAction = (deps: Deps, p: { issueKey: string; fmeaId: s
 export const explainSignal = (deps: Deps, p: { fmeaId: string; riskLineageId: string; kind: string }) => safe(async () => {
   const signal = (await recompute(deps, p.fmeaId)).find((s) => s.riskLineageId === p.riskLineageId && s.kind === (p.kind as SignalKind));
   if (!signal) throw new Error(`No ${p.kind} signal on that row right now`);
-  return { signal };
+  return { signal: (await redactSignals(deps, [signal]))[0] };
 });
 
 export const listOpenReviews = (deps: Deps) => safe(async () => ({ issues: await deps.jira.searchKeys('loopCloserStatus = pending') }));
