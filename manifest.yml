@@ -26,9 +26,124 @@ modules:
         - path: status
           type: string
           searchAlias: loopCloserStatus
+  rovo:agent:
+    - key: loop-closer-agent
+      name: Loop Closer
+      description: Maps CAPA and NCR evidence to FMEA rows and drafts evidence-based FMEA revisions for engineer approval.
+      prompt: resource:rovo-prompt;prompt.md
+      conversationStarters:
+        - Review this CAPA against our FMEAs and draft a revision
+        - Which CAPAs are waiting for FMEA review?
+        - Why is this FMEA row flagged?
+      actions:
+        - find-candidate-rows
+        - get-risk-evidence
+        - draft-proposal
+        - explain-signal
+        - list-open-reviews
+  rovo:mcp:
+    - key: loop-closer-mcp
+      name: Loop Closer FMEA
+      tools:
+        - find-candidate-rows
+        - get-risk-evidence
+        - draft-proposal
+        - explain-signal
+        - list-open-reviews
+  action:
+    - key: find-candidate-rows
+      name: Find FMEA rows for an issue
+      function: rovo-find
+      actionVerb: GET
+      description: Rank FMEA risk rows (failure mode and cause) across all FMEAs by how well they match the text of a Jira CAPA, NCR or complaint. Returns current S/O/D ratings and controls.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key of the CAPA, NCR or complaint, e.g. QC-1
+    - key: get-risk-evidence
+      name: Get evidence for an FMEA row
+      function: rovo-evidence
+      actionVerb: GET
+      description: Return the linked CAPA/NCR evidence, the evidence-based allowed range for O and D, and current risk-vs-reality signals for one FMEA row. Call before proposing ratings.
+      inputs:
+        fmeaId:
+          title: FMEA id
+          type: string
+          required: true
+          description: fmeaId from find-candidate-rows
+        riskLineageId:
+          title: Row id
+          type: string
+          required: true
+          description: riskLineageId from find-candidate-rows
+    - key: draft-proposal
+      name: Draft FMEA revision
+      function: rovo-draft
+      actionVerb: CREATE
+      description: Save a DRAFT FMEA revision proposal for a CAPA. It changes nothing until an engineer approves it in the Loop Closer panel. Ratings must be inside the allowed range from get-risk-evidence.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The CAPA issue key
+        fmeaId:
+          title: FMEA id
+          type: string
+          required: true
+          description: fmeaId of the FMEA to revise
+        changesJson:
+          title: Changes (JSON array)
+          type: string
+          required: true
+          description: 'JSON array of changes: {"kind":"rate","riskLineageId","o","d","rationale"} | {"kind":"addControl","riskLineageId","control":"prevention|detection","text","rationale"} | {"kind":"addCause","fmLineageId","text","o","d","prevention","detection","rationale"}'
+    - key: explain-signal
+      name: Explain a risk-vs-reality signal
+      function: rovo-explain
+      actionVerb: GET
+      description: Explain why an FMEA row is flagged (O_UNDERRATED, D_OVERRATED, CP_MISSING, STALE_AFTER_CAPA, AP_HIGH_NO_ACTION).
+      inputs:
+        fmeaId:
+          title: FMEA id
+          type: string
+          required: true
+          description: The FMEA id
+        riskLineageId:
+          title: Row id
+          type: string
+          required: true
+          description: The row's riskLineageId
+        kind:
+          title: Signal kind
+          type: string
+          required: true
+          description: One of O_UNDERRATED, D_OVERRATED, CP_MISSING, STALE_AFTER_CAPA, AP_HIGH_NO_ACTION
+    - key: list-open-reviews
+      name: List CAPAs waiting for FMEA review
+      function: rovo-open
+      actionVerb: GET
+      description: List Jira issues whose FMEA review is still pending (closure blocked).
+      inputs:
+        scope:
+          title: Scope
+          type: string
+          required: false
+          description: Unused; leave empty
   function:
     - key: resolver
       handler: index.handler
+    - key: rovo-find
+      handler: rovo/handlers.findCandidateRows
+    - key: rovo-evidence
+      handler: rovo/handlers.getRiskEvidence
+    - key: rovo-draft
+      handler: rovo/handlers.draftProposal
+    - key: rovo-explain
+      handler: rovo/handlers.explainSignal
+    - key: rovo-open
+      handler: rovo/handlers.listOpenReviews
   sql:
     - key: main
       engine: mysql
@@ -37,6 +152,8 @@ resources:
     path: static/ui/dist/fmea
   - key: capa-panel
     path: static/ui/dist/panel
+  - key: rovo-prompt
+    path: static/rovo
 permissions:
   scopes:
     - read:jira-work

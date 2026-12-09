@@ -15,4 +15,9 @@ export class FakeJira implements JiraClient {
   async getResolution(keys: string[]) { return Object.fromEntries(keys.map((k) => [k, this.resolutions[k] ?? null])); }
   async userGroups(accountId: string) { return this.groups[accountId] ?? []; }
   async userCanView(key: string) { return !this.hidden.has(key); }
+  /** Supports only `loopCloserStatus = <value>`. */
+  async searchKeys(jql: string) {
+    const want = /loopCloserStatus = (\w+)/.exec(jql)?.[1];
+    return [...this.props.entries()].filter(([k, v]) => k.endsWith('|loopcloser.review') && (v as { status: string }).status === want).map(([k]) => k.split('|')[0]);
+  }
 }

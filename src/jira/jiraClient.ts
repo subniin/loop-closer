@@ -10,6 +10,8 @@ export interface JiraClient {
   userGroups(accountId: string): Promise<string[]>;
   /** Whether the calling user may browse the issue (checked as the user). */
   userCanView(key: string): Promise<boolean>;
+  /** Issue keys matching JQL, searched as the calling user. */
+  searchKeys(jql: string): Promise<string[]>;
 }
 
 /** Flatten Atlassian Document Format to plain text. */
@@ -61,5 +63,12 @@ export class ForgeJiraClient implements JiraClient {
   async userCanView(key: string) {
     const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary`);
     return res.ok;
+  }
+  async searchKeys(jql: string) {
+    const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jql, fields: ['summary'], maxResults: 100 }),
+    });
+    if (!res.ok) throw new Error(`Jira ${res.status} searching`);
+    return ((await res.json()) as { issues: { key: string }[] }).issues.map((i) => i.key);
   }
 }
