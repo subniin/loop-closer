@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { MemoryStore } from '../../src/store/memoryStore';
+import { FakeJira } from '../../src/jira/fakeJira';
+import { ConflictError, ValidationError } from '../../src/services/errors';
+import { approveDraft, createDraft, diff, importCsv, saveDraft } from '../../src/services/fmeaService';
+import { approveProposal, draftProposal, getPanel, linkIssue, markNoChange, saveEightD, suggest, unlinkIssue } from '../../src/services/capaService';
+import { recompute } from '../../src/services/signalService';
+import type { Deps } from '../../src/services/deps';
+import { CALIPER_CSV, NOW, seqIds } from '../fixtures';
+
+let store: MemoryStore, jira: FakeJira, deps: Deps, fmeaId: string, toolWear: string;
+
+beforeEach(async () => {
+  store = new MemoryStore();
+  jira = new FakeJira();
+  deps = { store, jira, newId: seqIds('s'), now: () => NOW };
+  const r = await importCsv(deps, { title: 'Caliper machining', csvText: CALIPER_CSV, projectKey: null, accountId: 'acc1' });
+  fmeaId = r.fmeaId;
+  await approveDraft(deps, r.revisionId, 'acc1');
+  const snap = await store.readSnapshot(r.revisionId);
+  const fc = snap.failures.find((f) => f.text === 'Tool wear')!;
+  toolWear = snap.risks.find((x) => x.fcId === fc.id)!.lineageId;
+});
+
+/** CAPA-1 from a customer complaint plus two recent NCRs on Tool wear. */
+async function evidence() {
+  await saveEightD(deps, 'CAPA-1', { problem: 'Bore oversize at customer', rootCause: 'Tool wear', actions: 'Tool life counter', origin: 'customer', escaped: true, kind: 'CAPA' });
+  await linkIssue(deps, { issueKey: 'CAPA-1', fmeaId, riskLineageId: toolWear, source: 'manual' });
+  await linkIssue(deps, { issueKey: 'NCR-1', fmeaId, riskLineageId: toolWear, source: 'manual' });
+  await linkIssue(deps, { issueKey: 'NCR-2', fmeaId, riskLineageId: toolWear, source: 'manual' });
+}
+
+describe('import and drafts', () => {
+  test('import creates FMEA with approved Rev A as current', async () => {
+    const f = (await store.getFmea(fmeaId))!;
+    expect((await store.getRevision(f.currentRevisionId!))!).toMatchObject({ revLabel: 'A', status: 'approved' });
+  });
+  test('approved revisions are immutable; drafts can be edited and approved', async () => {
+    const f = (await store.getFmea(fmeaId))!;
+    const snap = await store.readSnapshot(f.currentRevisionId!);
+    await expect(saveDraft(deps, f.currentRevisionId!, snap)).rejects.toBeInstanceOf(ValidationError);
+    const draftId = await createDraft(deps, fmeaId, 'acc1');
+    const d = await store.readSnapshot(draftId);
+    d.risks[0].o = 7;
+    await saveDraft(deps, draftId, d);
+    const rev = await approveDraft(deps, draftId, 'acc1');
+    expect(rev.revLabel).toBe('B');
+    expect((await diff(deps, f.currentRevisionId!, draftId)).risks.changed[0].after).toMatchObject({ o: 7 });
+  });
+  test('draft ratings outside 1-10 are rejected', async () => {
+    const draftId = await createDraft(deps, fmeaId, 'acc1');
+    const d = await store.readSnapshot(draftId);
+    d.risks[0].o = 0;
+    await expect(saveDraft(deps, draftId, d)).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe('CAPA gate', () => {
+  test('link sets pending; approved proposal creates Rev B, derives CP and closes the gate', async () => {
+    await evidence();
+    expect(await jira.getIssueProperty('CAPA-1', 'loopcloser.review')).toEqual({ status: 'pending' });
+    const p = await suggest(deps, 'CAPA-1', 'panel');
+    expect(p.changes).toEqual([expect.objectContaining({ kind: 'rate', o: 5, d: 5 })]);
+    const rev = await approveProposal(deps, p.id, null, 'acc1');
+    expect(rev).toMatchObject({ revLabel: 'B', status: 'approved', sourceIssueKey: 'CAPA-1' });
+    expect(await jira.getIssueProperty('CAPA-1', 'loopcloser.review')).toEqual({ status: 'done', revision: 'B' });
+    expect((await store.readSnapshot(rev.id)).cp.length).toBeGreaterThan(0);
+    expect((await getPanel(deps, 'CAPA-1')).proposals[0].status).toBe('approved');
+  });
+  test('stale proposal is a conflict and creates nothing', async () => {
+    await evidence();
+    const p = await suggest(deps, 'CAPA-1', 'panel');
+    const old = await suggest(deps, 'CAPA-1', 'panel');
+    await approveProposal(deps, p.id, null, 'acc1');
+    const before = (await store.listRevisions(fmeaId)).length;
+    await expect(approveProposal(deps, old.id, null, 'acc1')).rejects.toBeInstanceOf(ConflictError);
+    expect((await store.listRevisions(fmeaId)).length).toBe(before);
+  });
+  test('agent drafts are range-checked; human edits are not', async () => {
+    await evidence();
+    await expect(draftProposal(deps, { issueKey: 'CAPA-1', fmeaId, changes: [{ kind: 'rate', riskLineageId: toolWear, o: 11, rationale: '' }] })).rejects.toBeInstanceOf(ValidationError);
+    await expect(draftProposal(deps, { issueKey: 'CAPA-1', fmeaId, changes: [{ kind: 'rate', riskLineageId: toolWear, o: 4, rationale: '' }] })).rejects.toBeInstanceOf(ValidationError);
+    const p = await draftProposal(deps, { issueKey: 'CAPA-1', fmeaId, changes: [{ kind: 'rate', riskLineageId: toolWear, o: 6, d: 5, rationale: 'r' }] });
+    expect(p).toMatchObject({ status: 'draft', source: 'agent' });
+    const rev = await approveProposal(deps, p.id, [{ kind: 'rate', riskLineageId: toolWear, o: 4, rationale: 'engineer judgment' }], 'acc1');
+    expect((await store.readSnapshot(rev.id)).risks.find((r) => r.lineageId === toolWear)!.o).toBe(4);
+  });
+  test('unlinking the last link clears a pending gate; duplicate links collapse', async () => {
+    await linkIssue(deps, { issueKey: 'NCR-9', fmeaId, riskLineageId: toolWear, source: 'manual' });
+    await linkIssue(deps, { issueKey: 'NCR-9', fmeaId, riskLineageId: toolWear, source: 'agent' });
+    const links = await store.listLinksByIssue('NCR-9');
+    expect(links).toHaveLength(1);
+    await unlinkIssue(deps, links[0].id);
+    expect(await jira.getIssueProperty('NCR-9', 'loopcloser.review')).toBeNull();
+  });
+  test('no change needed requires a reason', async () => {
+    await evidence();
+    await expect(markNoChange(deps, 'CAPA-1', '  ')).rejects.toBeInstanceOf(ValidationError);
+    await markNoChange(deps, 'CAPA-1', 'Existing controls cover it');
+    expect(await jira.getIssueProperty('CAPA-1', 'loopcloser.review')).toEqual({ status: 'done', reason: 'Existing controls cover it' });
+  });
+  test('suggest without links uses the best text match', async () => {
+    jira.texts['CAPA-7'] = { summary: 'Bore oversize', description: 'tool wear on spindle' };
+    const p = await suggest(deps, 'CAPA-7', 'panel');
+    expect(p.fmeaId).toBe(fmeaId);
+    expect(p.changes).toEqual([]);
+  });
+});
+
+describe('signals', () => {
+  test('recompute stores signals using Jira resolution dates', async () => {
+    await evidence();
+    jira.resolutions['CAPA-1'] = '2026-12-10T10:00:00.000+0000';
+    const sig = await recompute(deps, fmeaId);
+    expect(sig.map((s) => s.kind)).toContain('STALE_AFTER_CAPA');
+    expect(await store.listSignals(fmeaId)).toEqual(sig);
+  });
+});
