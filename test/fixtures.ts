@@ -12,3 +12,15 @@ export function seqIds(prefix = 'id'): IdGen {
   let n = 0;
   return () => `${prefix}${++n}`;
 }
+
+import { importFmeaCsv } from '../src/domain/csv';
+import { EXAMPLE_AP_RULES } from '../src/domain/ap';
+import type { Snapshot } from '../src/domain/types';
+
+/** Imported caliper snapshot plus the Tool wear / Wrong offset lineage ids. */
+export function caliper(): { snap: Snapshot; toolWear: string; wrongOffset: string } {
+  const { snapshot } = importFmeaCsv(CALIPER_CSV, 'Caliper machining', EXAMPLE_AP_RULES, seqIds('b'));
+  const fc = (t: string) => snapshot.failures.find((f) => f.role === 'FC' && f.text === t)!.id;
+  const row = (t: string) => snapshot.risks.find((r) => r.fcId === fc(t))!.lineageId;
+  return { snap: snapshot, toolWear: row('Tool wear'), wrongOffset: row('Wrong offset') };
+}
