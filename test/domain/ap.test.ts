@@ -7,6 +7,7 @@ describe('computeAp', () => {
     expect(computeAp(7, 4, 7, EXAMPLE_AP_RULES)).toBe('H');
     expect(computeAp(5, 4, 2, EXAMPLE_AP_RULES)).toBe('M');
     expect(computeAp(3, 2, 2, EXAMPLE_AP_RULES)).toBe('L');
+    expect(computeAp(9, 2, 3, EXAMPLE_AP_RULES)).toBe('M');
   });
   test('no rule matches gives L', () => {
     expect(computeAp(9, 9, 9, [])).toBe('L');

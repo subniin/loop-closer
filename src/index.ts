@@ -10,6 +10,7 @@ import * as fmea from './services/fmeaService';
 import { assertCanSeeIssue, assertRole, DEFAULT_ROLES, type Role } from './services/permissions';
 import { recompute } from './services/signalService';
 import { SqlStore } from './store/sqlStore';
+import { SAMPLE_PFMEA_CSV, SAMPLE_TITLE } from './demo/sample';
 
 export const makeDeps = (): Deps => ({ store: new SqlStore(), jira: new ForgeJiraClient(), newId: randomUUID, now: () => new Date() });
 
@@ -43,6 +44,7 @@ define('listFmeas', 'read', async (d) => {
 define('getRevision', 'read', async (d, p) => ({ revision: await fmea.mustRevision(d, p.revisionId), snapshot: await d.store.readSnapshot(p.revisionId) }));
 define('listRevisions', 'read', (d, p) => d.store.listRevisions(p.fmeaId));
 define('importCsv', 'write', (d, p, acc) => fmea.importCsv(d, { title: p.title, csvText: p.csvText, projectKey: p.projectKey ?? null, accountId: acc }));
+define('loadSample', 'write', (d, _p, acc) => fmea.importCsv(d, { title: SAMPLE_TITLE, csvText: SAMPLE_PFMEA_CSV, projectKey: null, accountId: acc }));
 define('createDraft', 'write', (d, p, acc) => fmea.createDraft(d, p.fmeaId, acc));
 define('saveDraft', 'write', (d, p) => fmea.saveDraft(d, p.revisionId, p.snapshot as Snapshot));
 define('approveDraft', 'approve', async (d, p, acc) => {

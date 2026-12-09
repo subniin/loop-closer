@@ -7,6 +7,7 @@ export const EXAMPLE_AP_RULES: ApRule[] = [
   { sMin: 9, oMin: 4, dMin: 1, ap: 'H' },
   { sMin: 7, oMin: 6, dMin: 1, ap: 'H' },
   { sMin: 7, oMin: 4, dMin: 7, ap: 'H' },
+  { sMin: 9, oMin: 2, dMin: 1, ap: 'M' },
   { sMin: 5, oMin: 4, dMin: 1, ap: 'M' },
   { sMin: 1, oMin: 6, dMin: 1, ap: 'M' },
   { sMin: 1, oMin: 1, dMin: 1, ap: 'L' },

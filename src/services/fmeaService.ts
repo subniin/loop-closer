@@ -1,4 +1,4 @@
-import { EXAMPLE_AP_RULES } from '../domain/ap';
+import { computeAp, EXAMPLE_AP_RULES } from '../domain/ap';
 import { deriveControlPlan } from '../domain/controlPlan';
 import { importFmeaCsv } from '../domain/csv';
 import { diffSnapshots } from '../domain/diff';
@@ -54,12 +54,15 @@ export async function saveDraft(deps: Deps, revisionId: string, s: Snapshot): Pr
   if (rev.status !== 'draft') throw new ValidationError(['Approved revisions cannot be changed; create a new draft']);
   const bad = s.risks.filter((r) => !rated(r.s) || !rated(r.o) || !rated(r.d));
   if (bad.length) throw new ValidationError(bad.map((r) => `Ratings must be integers 1-10 (row ${r.lineageId})`));
-  await deps.store.writeSnapshot(revisionId, s);
+  const rules = await apRules(deps);
+  await deps.store.writeSnapshot(revisionId, { ...s, risks: s.risks.map((r) => ({ ...r, ap: computeAp(r.s, r.o, r.d, rules) })) });
 }
 
 /** Store a snapshot as the FMEA's new approved current revision (control plan re-derived for PFMEA). */
 export async function commitRevision(deps: Deps, f: Fmea, rev: Revision, s: Snapshot, accountId: string): Promise<Revision> {
-  const final = f.type === 'P' ? { ...s, cp: deriveControlPlan(s, deps.newId) } : s;
+  const rules = await apRules(deps);
+  const rated: Snapshot = { ...s, risks: s.risks.map((r) => ({ ...r, ap: computeAp(r.s, r.o, r.d, rules) })) };
+  const final = f.type === 'P' ? { ...rated, cp: deriveControlPlan(rated, deps.newId) } : rated;
   const approved: Revision = { ...rev, status: 'approved', approvedBy: accountId, approvedAt: deps.now().toISOString() };
   if (await deps.store.getRevision(rev.id)) await deps.store.updateRevision(rev.id, approved);
   else await deps.store.createRevision(approved);

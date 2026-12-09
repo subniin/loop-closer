@@ -34,7 +34,7 @@ modules:
       engine: mysql
 resources:
   - key: fmea-app
-    path: static/placeholder
+    path: static/ui/dist/fmea
   - key: capa-panel
     path: static/placeholder
 permissions:

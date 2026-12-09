@@ -1,0 +1,21 @@
+Process Step,Work Element,Function,Failure Effect,S,Failure Mode,Failure Cause,Prevention Control,O,Detection Control,D,Special Characteristic
+Op10 Casting receipt,Inspector (Man),Accept castings free of porosity,Brake fluid leak,9,Porous casting accepted,Supplier sampling skipped,Supplier PPAP + sampling plan,3,Incoming X-ray 1 per lot,4,CC
+Op10 Casting receipt,Inspector (Man),Accept castings free of porosity,Brake fluid leak,9,Porous casting accepted,X-ray not calibrated,Calibration schedule,2,Calibration audit,5,CC
+Op20 Face milling,Milling machine (Machine),Mounting face flatness 0.05,Pad taper wear,6,Face not flat,Fixture clamping distortion,Clamp torque spec,3,CMM 1 per shift,3,
+Op20 Face milling,Milling machine (Machine),Mounting face flatness 0.05,Pad taper wear,6,Face not flat,Chips on fixture,Air blow-off before load,4,Operator visual,6,
+Op30 Bore,Spindle (Machine),Piston bore dia 54.00 ±0.02,Brake drag,8,Bore oversize,Tool wear,Tool change per shift,3,Visual check per shift,3,SC
+Op30 Bore,Spindle (Machine),Piston bore dia 54.00 ±0.02,Brake drag,8,Bore oversize,Wrong tool offset,Setup sheet,2,First-piece check,4,SC
+Op30 Bore,Spindle (Machine),Piston bore surface Ra 0.4,Seal leak,8,Bore surface rough,Coolant concentration low,Daily concentration check,3,Profilometer 1 per shift,4,SC
+Op30 Bore,Spindle (Machine),Piston bore surface Ra 0.4,Seal leak,8,Bore surface rough,Insert chipped,Tool life limit,2,Profilometer 1 per shift,4,SC
+Op40 Seal groove,Lathe (Machine),Seal groove width 3.2 ±0.05,Seal leak,8,Groove too wide,Form tool wear,Tool life counter,2,Go/no-go gauge 1 in 20,4,SC
+Op40 Seal groove,Lathe (Machine),Seal groove width 3.2 ±0.05,Seal leak,8,Groove too wide,Program edit not released,Program change approval,2,First-piece CMM,3,SC
+Op50 Deburr,Operator (Man),Remove burrs from fluid ports,Fluid contamination,7,Burr left in port,Step skipped,Work instruction + checklist,4,Visual 100%,7,
+Op50 Deburr,Operator (Man),Remove burrs from fluid ports,Fluid contamination,7,Burr left in port,Brush worn,Brush replacement weekly,3,Visual 100%,7,
+Op60 Wash,Washer (Machine),Port cleanliness ≤ 0.5 mg,Fluid contamination,7,Residual particles,Filter clogged,Filter change schedule,3,Millipore test 1 per day,5,
+Op60 Wash,Washer (Machine),Port cleanliness ≤ 0.5 mg,Fluid contamination,7,Residual particles,Wash temperature low,Temperature interlock,2,Millipore test 1 per day,5,
+Op70 Leak test,Leak tester (Machine),Detect leak > 2 cc/min,Brake fluid leak,9,Leaking caliper shipped,Test pressure drift,Daily master part check,2,Master part check,3,CC
+Op70 Leak test,Leak tester (Machine),Detect leak > 2 cc/min,Brake fluid leak,9,Leaking caliper shipped,Seal adaptor worn,Adaptor replacement 10k cycles,3,Master part check,3,CC
+Op80 Assembly,Operator (Man),Piston seated,Brake drag,8,Piston not fully seated,Press force low,Force monitoring,2,Force curve check 100%,2,SC
+Op80 Assembly,Operator (Man),Dust boot fitted,Corrosion,5,Boot not seated,Boot tool misaligned,Tool alignment check,4,Visual 100%,6,
+Op90 Pack,Operator (Man),Correct label,Wrong part at customer,6,Mixed parts,Two part numbers on line,One part number per line rule,2,Barcode scan 100%,2,
+Op90 Pack,Operator (Man),Correct label,Wrong part at customer,6,Mixed parts,Label printer template wrong,Template change approval,2,Barcode scan 100%,2,

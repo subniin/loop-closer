@@ -47,6 +47,20 @@ describe('import and drafts', () => {
     expect(rev.revLabel).toBe('B');
     expect((await diff(deps, f.currentRevisionId!, draftId)).risks.changed[0].after).toMatchObject({ o: 7 });
   });
+  test('saving a draft recomputes AP from the ratings', async () => {
+    const draftId = await createDraft(deps, fmeaId, 'acc1');
+    const d = await store.readSnapshot(draftId);
+    const row = d.risks.find((r) => r.lineageId === toolWear)!;
+    row.o = 6;
+    await saveDraft(deps, draftId, d);
+    expect((await store.readSnapshot(draftId)).risks.find((r) => r.lineageId === toolWear)!.ap).toBe('H');
+  });
+  test('approval recomputes AP with the current AP table', async () => {
+    await store.setConfig('apRules', [{ sMin: 1, oMin: 1, dMin: 1, ap: 'H' }]);
+    const draftId = await createDraft(deps, fmeaId, 'acc1');
+    await approveDraft(deps, draftId, 'acc1');
+    expect((await store.readSnapshot(draftId)).risks.every((r) => r.ap === 'H')).toBe(true);
+  });
   test('draft ratings outside 1-10 are rejected', async () => {
     const draftId = await createDraft(deps, fmeaId, 'acc1');
     const d = await store.readSnapshot(draftId);
