@@ -57,15 +57,15 @@ export function FmeaDetail({ fmeaId, focus, onBack }: { fmeaId: string; focus?: 
 
   return (
     <Stack space="space.200">
-      <Inline spread="space-between" alignBlock="center" shouldWrap>
-        <Inline space="space.100" alignBlock="center">
+      <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
           <Button appearance="subtle" onClick={onBack}>← All FMEAs</Button>
           <Heading size="medium" as="h2">{fmea.title}</Heading>
           <Lozenge appearance="new">{fmea.type === 'P' ? 'PFMEA' : 'DFMEA'}</Lozenge>
           {rev && <Lozenge appearance={editable ? 'inprogress' : 'success'}>{editable ? 'Draft' : rev.id === fmea.currentRevisionId ? 'Current' : 'Approved'}</Lozenge>}
         </Inline>
-        <Inline space="space.100" alignBlock="center">
-          <label htmlFor="rev"><Muted>Revision</Muted></label>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <label htmlFor="rev" className="nowrap"><Muted>Revision</Muted></label>
           <select id="rev" className="select" value={revId ?? ''} onChange={(e) => setRevId(e.target.value)}>
             {[...fmea.revisions].reverse().map((r) => <option key={r.id} value={r.id}>{revOption(r, fmea.currentRevisionId)}</option>)}
           </select>

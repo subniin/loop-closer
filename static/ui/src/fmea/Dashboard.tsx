@@ -75,7 +75,7 @@ export function Dashboard({ onOpen }: { onOpen: (fmeaId: string, riskLineageId: 
       {data.signals.length === 0 ? (
         <EmptyState header="No contradictions found" description="Every FMEA rating is consistent with the linked CAPA and NCR evidence. Link more issues from the Loop Closer panel on a work item." headingLevel={3} />
       ) : (
-        <DynamicTable
+        <div className="table-scroll"><DynamicTable
           emptyView={<Muted>No signals of this kind.</Muted>}
           head={{ cells: [
             { key: 'kind', content: 'Signal', isSortable: true, width: 18 },
@@ -94,7 +94,7 @@ export function Dashboard({ onOpen }: { onOpen: (fmeaId: string, riskLineageId: 
               { key: 'open', content: <Button appearance="subtle" spacing="compact" onClick={() => onOpen(s.fmeaId, s.riskLineageId)}>Open row</Button> },
             ],
           }))}
-        />
+        /></div>
       )}
     </Stack>
   );

@@ -23,8 +23,8 @@ export function EightDForm({ value, onSave }: { value: EightD | null; onSave: (e
   if (!open) {
     return (
       <Panel>
-        <Inline spread="space-between" alignBlock="center">
-          <Inline space="space.100" alignBlock="center">
+        <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
+          <Inline space="space.100" alignBlock="center" shouldWrap>
             <Heading size="xsmall" as="h3">8D summary</Heading>
             <Lozenge appearance={e.kind === 'CAPA' ? 'new' : 'default'}>{e.kind}</Lozenge>
             <Lozenge>{e.origin}</Lozenge>

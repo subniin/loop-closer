@@ -17,6 +17,9 @@ body { background: var(--ds-surface, #fff); }
 .tree-node:hover { background: var(--ds-background-neutral-subtle-hovered, #f1f2f4); }
 .tree-node[aria-pressed="true"] { background: var(--ds-background-selected, #e9f2ff); color: var(--ds-text-selected, #0c66e4); font-weight: 600; }
 .table-scroll { overflow-x: auto; }
+/* Below these widths columns would break words letter by letter; scroll sideways instead. */
+.table-scroll table { min-width: 680px; }
+.sheet .table-scroll table { min-width: 1080px; }
 .cell-sub { display: block; color: var(--ds-text-subtlest, #626f86); font-size: 12px; }
 .strike { text-decoration: line-through; color: var(--ds-text-subtlest, #626f86); }
 .tile { all: unset; box-sizing: border-box; cursor: pointer; display: block; padding: var(--ds-space-200, 16px); border: 1px solid var(--ds-border, #dcdfe4); border-radius: var(--ds-border-radius-200, 8px); background: var(--ds-surface, #fff); transition: border-color .15s, background .15s; }
@@ -35,11 +38,13 @@ body { background: var(--ds-surface, #fff); }
 .loop li + li::before { content: '→'; position: absolute; left: calc(-1 * var(--ds-space-400, 32px)); width: var(--ds-space-400, 32px); top: 50%; transform: translateY(-50%); text-align: center; color: var(--ds-text-subtlest, #626f86); }
 .loop .tile { width: 100%; height: 100%; }
 @media (max-width: 720px) { .loop { grid-template-columns: 1fr; gap: var(--ds-space-100, 8px); } .loop li + li::before { content: none; } }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--ds-space-150, 12px); }
-@media (max-width: 900px) { .sheet { grid-template-columns: 1fr; } .sheet-tree { position: static; max-height: none; border-right: none; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--ds-space-150, 12px); }
+@media (max-width: 900px) { .sheet { grid-template-columns: 1fr; } .sheet-tree { position: static; max-height: 200px; border-right: none; border-bottom: 1px solid var(--ds-border, #dcdfe4); padding-bottom: var(--ds-space-100, 8px); } }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 /* Atlaskit tab panels are flex children; let page content use the full width. */
 [role="tabpanel"] { width: 100%; }
 html, body, #root { width: 100%; }
 main.page { display: block; width: 100%; box-sizing: border-box; }
 main.page > div, [role="tabpanel"] > div { width: 100%; }
+@media (max-width: 520px) { .tile { padding: var(--ds-space-150, 12px); } .tile-count { font-size: 20px; } }
+.nowrap { white-space: nowrap; }
