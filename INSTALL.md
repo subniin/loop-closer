@@ -20,3 +20,9 @@
 
 ## Gate scope
 - Only issues whose Loop Closer 8D kind is **CAPA** get the review gate. NCRs and complaints linked as evidence never block closing.
+
+## Rovo search (Teamwork Graph connector)
+- Admin: admin.atlassian.com › Connectors › All connectors › **Add connector** › search “Loop Closer FMEA” › name it › **Connect** (accepts Atlassian's connector data terms).
+- Then Loop Closer › Settings › **Re-index approved FMEAs** (later approvals index automatically).
+- Indexed rows are visible to every site user (connector does not replicate permissions). If Settings › Permissions › read lists groups, Loop Closer does not index.
+- Verified 2026-12-10: default Rovo chat found “FMEA risk: Op30 Bore › Bore oversize › Tool wear” with the current Rev C ratings (O7, D8).
