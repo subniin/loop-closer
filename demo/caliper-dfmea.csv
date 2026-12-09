@@ -1,0 +1,9 @@
+Subsystem,Component,Function,Failure Effect,S,Failure Mode,Failure Cause,Prevention Control,O,Detection Control,D,Special Characteristic
+Hydraulic,Piston seal,Seal fluid at 180 bar,Brake fluid leak,10,Seal extrusion,Groove clearance too large,Design rule DR-12 clearance ≤ 0.1,2,Pressure cycling test,3,CC
+Hydraulic,Piston seal,Retract piston 0.15 mm,Brake drag,8,Insufficient rollback,Seal chamfer too small,Rollback simulation,3,Vehicle drag test,4,SC
+Hydraulic,Bleed screw,Seal bleed port,Brake fluid leak,9,Bleed screw loosens,Torque spec too low,Torque calculation,2,Vibration test,3,CC
+Mechanical,Caliper housing,Withstand clamp load,Loss of braking,10,Housing crack,Wall too thin at bridge,FEA stress analysis,2,Fatigue test 1M cycles,3,CC
+Mechanical,Guide pins,Allow pad float,Uneven pad wear,6,Pin seizure,Boot material incompatible with grease,Material compatibility matrix,3,Corrosion test 480 h,4,
+Mechanical,Dust boot,Keep contamination out,Corrosion,5,Boot tears,Boot too stiff at -40 °C,Material spec at low temp,3,Cold flex test,4,
+Thermal,Piston,Limit heat to fluid,Fluid boiling,9,Piston conducts heat,Steel piston without insulator,Phenolic piston option study,3,Fade test,4,SC
+Thermal,Pad abutment,Prevent squeal,Customer complaint noise,4,Squeal at low speed,Abutment clip missing damping,NVH design guide,4,NVH dyno test,5,
