@@ -18,8 +18,9 @@ type PanelData = { eightD: EightD | null; review: { status: 'pending' | 'done'; 
 export function Panel({ issueKey }: { issueKey: string }) {
   const { data, error, reload } = useLoad(async () => {
     const [panel, fmeas] = await Promise.all([call<PanelData>('getPanel', { issueKey }), call<FmeaWithRevisions[]>('listFmeas')]);
-    const snaps = new Map<string, Snapshot>();
-    for (const f of fmeas) if (f.currentRevisionId) snaps.set(f.id, (await call<{ snapshot: Snapshot }>('getRevision', { revisionId: f.currentRevisionId })).snapshot);
+    const live = fmeas.filter((f) => f.currentRevisionId);
+    const got = await Promise.all(live.map((f) => call<{ snapshot: Snapshot }>('getRevision', { revisionId: f.currentRevisionId })));
+    const snaps = new Map<string, Snapshot>(live.map((f, i) => [f.id, got[i].snapshot]));
     return { panel, fmeas, snaps };
   }, [issueKey]);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -67,7 +68,7 @@ export function Panel({ issueKey }: { issueKey: string }) {
         {panel.links.map((l) => {
           const r = rows.get(`${l.fmeaId}|${l.riskLineageId}`);
           return (
-            <Inline key={l.id} spread="space-between" alignBlock="center">
+            <Inline key={l.id} spread="space-between" alignBlock="center" space="space.100" shouldWrap>
               <Stack space="space.0">
                 <Text weight="medium">{r ? rowPath(r) : l.riskLineageId}</Text>
                 <Muted>{fmeaTitle(l.fmeaId)}{r ? `  ·  S${r.risk.s} O${r.risk.o} D${r.risk.d}` : ''}</Muted>
@@ -137,8 +138,8 @@ function RowFinder({ issueKey, fmeas, snaps, linked, startOpen, onLink }: { issu
   return (
     <Stack space="space.100">
       <Inline space="space.100" alignBlock="center" shouldWrap>
-        <select className="rating" aria-label="FMEA" value={fmeaId} onChange={(e) => setFmeaId(e.target.value)}>{usable.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}</select>
-        <Textfield isCompact aria-label="Filter rows" placeholder="Filter rows" value={q} onChange={(e) => setQ(e.currentTarget.value)} width={220} />
+        <select className="select" aria-label="FMEA" value={fmeaId} onChange={(e) => setFmeaId(e.target.value)}>{usable.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}</select>
+        <Textfield isCompact aria-label="Filter rows" placeholder="Filter rows" value={q} onChange={(e) => setQ(e.currentTarget.value)} />
         <Button appearance="subtle" spacing="compact" onClick={() => setOpen(false)}>Close</Button>
       </Inline>
       {ranked.loading && <Loading label="Ranking rows" />}
@@ -146,7 +147,7 @@ function RowFinder({ issueKey, fmeas, snaps, linked, startOpen, onLink }: { issu
         const key = `${fmeaId}|${r.risk.lineageId}`;
         const s = score.get(r.risk.lineageId);
         return (
-          <Inline key={key} spread="space-between" alignBlock="center">
+          <Inline key={key} spread="space-between" alignBlock="center" space="space.100" shouldWrap>
             <Stack space="space.0">
               <Text>{rowPath(r)}</Text>
               <Muted>{s ? `Matches ${Math.round(s * 100)}% of the issue text` : r.fn}</Muted>

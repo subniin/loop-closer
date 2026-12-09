@@ -52,14 +52,14 @@ export function EightDForm({ value, onSave }: { value: EightD | null; onSave: (e
       <Grid templateColumns="repeat(auto-fit, minmax(160px, 1fr))" gap="space.150">
         <Stack space="space.050">
           <label htmlFor="8d-kind"><Text weight="medium">Issue kind</Text></label>
-          <select id="8d-kind" className="rating" value={e.kind} onChange={(x) => setE({ ...e, kind: x.target.value as EightD['kind'] })}>
+          <select id="8d-kind" className="select" value={e.kind} onChange={(x) => setE({ ...e, kind: x.target.value as EightD['kind'] })}>
             <option value="CAPA">CAPA</option><option value="NCR">NCR</option><option value="complaint">Complaint</option>
           </select>
           <Muted>{KIND_HELP[e.kind]}</Muted>
         </Stack>
         <Stack space="space.050">
           <label htmlFor="8d-origin"><Text weight="medium">Found by</Text></label>
-          <select id="8d-origin" className="rating" value={e.origin} onChange={(x) => setE({ ...e, origin: x.target.value as EightD['origin'] })}>
+          <select id="8d-origin" className="select" value={e.origin} onChange={(x) => setE({ ...e, origin: x.target.value as EightD['origin'] })}>
             <option value="customer">Customer</option><option value="internal">Internal</option><option value="supplier">Supplier</option>
           </select>
         </Stack>

@@ -80,9 +80,9 @@ export function Revisions({ revisions }: { revisions: Revision[] }) {
         <Stack space="space.200">
           <Inline space="space.100" alignBlock="center">
             <Heading size="small" as="h3">Compare</Heading>
-            <select className="rating" aria-label="From revision" value={from} onChange={(e) => setFrom(e.target.value)}>{revisions.map(opt)}</select>
+            <select className="select" aria-label="From revision" value={from} onChange={(e) => setFrom(e.target.value)}>{revisions.map(opt)}</select>
             <Text>→</Text>
-            <select className="rating" aria-label="To revision" value={to} onChange={(e) => setTo(e.target.value)}>{revisions.map(opt)}</select>
+            <select className="select" aria-label="To revision" value={to} onChange={(e) => setTo(e.target.value)}>{revisions.map(opt)}</select>
           </Inline>
           {error && <Banner kind="error">{error}</Banner>}
           {from === to ? <Muted>Pick two different revisions.</Muted> : !result && !error ? <Loading label="Comparing revisions" /> : result && (

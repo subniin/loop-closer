@@ -8,12 +8,14 @@ import { FmeaDetail } from './FmeaDetail';
 import { Dashboard } from './Dashboard';
 import { Settings } from './Settings';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
+import { LoopOverview } from './LoopOverview';
 
 export function App() {
   const [tab, setTab] = useState(0);
   const [open, setOpen] = useState<{ fmeaId: string; riskLineageId?: string } | null>(null);
   return (
     <main className="page">
+      <LoopOverview refresh={tab} onGo={(i) => { setTab(i); setOpen(null); }} />
       <Tabs id="loop-closer-main" selected={tab} onChange={(i) => { setTab(i); setOpen(null); }}>
         <TabList>
           <Tab>FMEAs</Tab>

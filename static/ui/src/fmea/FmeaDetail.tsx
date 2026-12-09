@@ -66,7 +66,7 @@ export function FmeaDetail({ fmeaId, focus, onBack }: { fmeaId: string; focus?: 
         </Inline>
         <Inline space="space.100" alignBlock="center">
           <label htmlFor="rev"><Muted>Revision</Muted></label>
-          <select id="rev" className="rating" value={revId ?? ''} onChange={(e) => setRevId(e.target.value)}>
+          <select id="rev" className="select" value={revId ?? ''} onChange={(e) => setRevId(e.target.value)}>
             {[...fmea.revisions].reverse().map((r) => <option key={r.id} value={r.id}>{revOption(r, fmea.currentRevisionId)}</option>)}
           </select>
           {editable ? (

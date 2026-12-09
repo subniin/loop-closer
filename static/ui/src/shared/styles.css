@@ -3,7 +3,10 @@
 /* Only what Atlaskit primitives do not cover. All colours are design tokens. */
 body { background: var(--ds-surface, #fff); }
 .page { padding: 0 var(--ds-space-200, 16px) var(--ds-space-400, 32px); max-width: 1680px; }
-.rating { font: inherit; padding: 2px 6px; border: 1px solid var(--ds-border-input, #8590a2); border-radius: var(--ds-border-radius, 4px); background: var(--ds-background-input, #fff); color: var(--ds-text, #172b4d); min-width: 48px; }
+.rating, .select { font: inherit; min-height: 32px; padding: 2px 6px; border: 1px solid var(--ds-border-input, #8590a2); border-radius: var(--ds-border-radius, 4px); background: var(--ds-background-input, #fff); color: var(--ds-text, #172b4d); min-width: 48px; }
+.select { max-width: 100%; }
+.rating:hover, .select:hover { background: var(--ds-background-input-hovered, #f7f8f9); }
+.select:focus,
 .rating:focus { outline: 2px solid var(--ds-border-focused, #388bff); outline-offset: 1px; }
 .file-input { font: inherit; color: var(--ds-text-subtle, #44546f); }
 .sheet { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--ds-space-300, 24px); align-items: start; }
@@ -21,6 +24,17 @@ body { background: var(--ds-surface, #fff); }
 .tile[aria-pressed="true"] { border-color: var(--ds-border-selected, #0c66e4); background: var(--ds-background-selected, #e9f2ff); }
 .tile:focus-visible { outline: 2px solid var(--ds-border-focused, #388bff); outline-offset: 2px; }
 .tile-count { font-size: 24px; font-weight: 650; line-height: 1.2; color: var(--ds-text, #172b4d); }
+.tile[data-tone="danger"] { border-left: 3px solid var(--ds-border-danger, #e2483d); }
+.tile[data-tone="warning"] { border-left: 3px solid var(--ds-border-warning, #e56910); }
+.tile[data-tone="info"] { border-left: 3px solid var(--ds-border-information, #1d7afc); }
+.tile[data-zero] .tile-count { color: var(--ds-text-subtlest, #626f86); }
+.tile-count, td, .rating { font-variant-numeric: tabular-nums; }
+/* Loop status strip: three steps joined by arrows, stacks on narrow screens. */
+.loop { list-style: none; margin: 0 0 var(--ds-space-200, 16px); padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-400, 32px); }
+.loop li { position: relative; }
+.loop li + li::before { content: '→'; position: absolute; left: calc(-1 * var(--ds-space-400, 32px)); width: var(--ds-space-400, 32px); top: 50%; transform: translateY(-50%); text-align: center; color: var(--ds-text-subtlest, #626f86); }
+.loop .tile { width: 100%; height: 100%; }
+@media (max-width: 720px) { .loop { grid-template-columns: 1fr; gap: var(--ds-space-100, 8px); } .loop li + li::before { content: none; } }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--ds-space-150, 12px); }
 @media (max-width: 900px) { .sheet { grid-template-columns: 1fr; } .sheet-tree { position: static; max-height: none; border-right: none; } }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }

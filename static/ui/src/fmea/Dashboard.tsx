@@ -18,6 +18,7 @@ export const SIGNAL_TEXT: Record<SignalKind, { title: string; help: string; appe
   AP_HIGH_NO_ACTION: { title: 'High AP without action', help: 'Action Priority H and no open action', appearance: 'inprogress' },
 };
 const KINDS = Object.keys(SIGNAL_TEXT) as SignalKind[];
+const TONE = { removed: 'danger', moved: 'warning', inprogress: 'info' } as const;
 
 export function detailText(s: Signal): string {
   const d = s.detail as Record<string, unknown>;
@@ -35,8 +36,9 @@ export function Dashboard({ onOpen }: { onOpen: (fmeaId: string, riskLineageId: 
   const [filter, setFilter] = useState<SignalKind | null>(null);
   const { data, error, loading, reload } = useLoad(async () => {
     const [signals, fmeas] = await Promise.all([call<Signal[]>('getDashboard'), call<FmeaWithRevisions[]>('listFmeas')]);
-    const snaps = new Map<string, Snapshot>();
-    for (const f of fmeas) if (f.currentRevisionId) snaps.set(f.id, (await call<{ snapshot: Snapshot }>('getRevision', { revisionId: f.currentRevisionId })).snapshot);
+    const live = fmeas.filter((f) => f.currentRevisionId);
+    const got = await Promise.all(live.map((f) => call<{ snapshot: Snapshot }>('getRevision', { revisionId: f.currentRevisionId })));
+    const snaps = new Map<string, Snapshot>(live.map((f, i) => [f.id, got[i].snapshot]));
     return { signals, fmeas, snaps };
   }, []);
   if (error) return <Banner kind="error" title="Could not check FMEAs">{error}</Banner>;
@@ -63,7 +65,7 @@ export function Dashboard({ onOpen }: { onOpen: (fmeaId: string, riskLineageId: 
         {KINDS.map((k) => {
           const n = data.signals.filter((s) => s.kind === k).length;
           return (
-            <button key={k} type="button" className="tile" aria-pressed={filter === k} onClick={() => setFilter(filter === k ? null : k)} title={SIGNAL_TEXT[k].help}>
+            <button key={k} type="button" className="tile" data-zero={n === 0 || undefined} data-tone={n ? TONE[SIGNAL_TEXT[k].appearance] : undefined} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? null : k)} title={SIGNAL_TEXT[k].help}>
               <div className="tile-count">{n}</div>
               <Text size="small" color="color.text.subtle">{SIGNAL_TEXT[k].title}</Text>
             </button>
