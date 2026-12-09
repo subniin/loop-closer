@@ -24,3 +24,20 @@ export function caliper(): { snap: Snapshot; toolWear: string; wrongOffset: stri
   const row = (t: string) => snapshot.risks.find((r) => r.fcId === fc(t))!.lineageId;
   return { snap: snapshot, toolWear: row('Tool wear'), wrongOffset: row('Wrong offset') };
 }
+
+import type { LinkedIssue } from '../src/domain/types';
+
+export const NOW = new Date('2026-12-09T00:00:00Z');
+let linkSeq = 0;
+export function ncr(date: string, riskLineageId: string, extra: Partial<LinkedIssue> = {}): LinkedIssue {
+  linkSeq++;
+  return { id: `l${linkSeq}`, issueKey: `NCR-${linkSeq}`, kind: 'NCR', origin: 'internal', escaped: false, occurredAt: `${date}T00:00:00Z`, fmeaId: 'f1', riskLineageId, linkSource: 'manual', confirmed: true, closedAt: null, ...extra };
+}
+export function capa(date: string, riskLineageId: string, extra: Partial<LinkedIssue> = {}): LinkedIssue {
+  return ncr(date, riskLineageId, { kind: 'CAPA', issueKey: 'CAPA-1', ...extra });
+}
+/** Three NCRs and one customer-escaped CAPA on Tool wear, all within 90 days of NOW. */
+export function toolWearLinks(toolWear: string): LinkedIssue[] {
+  return [ncr('2026-11-01', toolWear), ncr('2026-11-20', toolWear), ncr('2026-12-01', toolWear),
+    capa('2026-12-05', toolWear, { origin: 'customer', escaped: true })];
+}
