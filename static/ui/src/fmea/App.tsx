@@ -1,28 +1,37 @@
 import { useState } from 'react';
+import Tabs, { Tab, TabList, TabPanel } from '@atlaskit/tabs';
+import { Box, xcss } from '@atlaskit/primitives';
+
+const fullWidth = xcss({ width: '100%' });
 import { FmeaList } from './FmeaList';
 import { FmeaDetail } from './FmeaDetail';
 import { Dashboard } from './Dashboard';
 import { Settings } from './Settings';
-
-type Tab = 'fmeas' | 'dashboard' | 'settings';
+import { ErrorBoundary } from '../shared/ErrorBoundary';
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('fmeas');
+  const [tab, setTab] = useState(0);
   const [open, setOpen] = useState<{ fmeaId: string; riskLineageId?: string } | null>(null);
-  const go = (t: Tab) => { setTab(t); setOpen(null); };
   return (
-    <main style={{ padding: '0 16px 24px' }}>
-      <nav className="tabs" role="tablist">
-        {(['fmeas', 'dashboard', 'settings'] as Tab[]).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t && !open} onClick={() => go(t)}>
-            {t === 'fmeas' ? 'FMEAs' : t === 'dashboard' ? 'Risk vs reality' : 'Settings'}
-          </button>
-        ))}
-      </nav>
-      {open ? <FmeaDetail fmeaId={open.fmeaId} focus={open.riskLineageId} onBack={() => setOpen(null)} />
-        : tab === 'fmeas' ? <FmeaList onOpen={(fmeaId) => setOpen({ fmeaId })} />
-        : tab === 'dashboard' ? <Dashboard onOpen={(fmeaId, riskLineageId) => setOpen({ fmeaId, riskLineageId })} />
-        : <Settings />}
+    <main className="page">
+      <Tabs id="loop-closer-main" selected={tab} onChange={(i) => { setTab(i); setOpen(null); }}>
+        <TabList>
+          <Tab>FMEAs</Tab>
+          <Tab>Risk vs reality</Tab>
+          <Tab>Settings</Tab>
+        </TabList>
+        <TabPanel>
+          <Box paddingBlockStart="space.200" xcss={fullWidth}>
+            {open ? <ErrorBoundary><FmeaDetail fmeaId={open.fmeaId} focus={open.riskLineageId} onBack={() => setOpen(null)} /></ErrorBoundary> : <FmeaList onOpen={(fmeaId) => setOpen({ fmeaId })} />}
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlockStart="space.200" xcss={fullWidth}><Dashboard onOpen={(fmeaId, riskLineageId) => { setOpen({ fmeaId, riskLineageId }); setTab(0); }} /></Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlockStart="space.200" xcss={fullWidth}><Settings /></Box>
+        </TabPanel>
+      </Tabs>
     </main>
   );
 }

@@ -1,36 +1,46 @@
+import { useState } from 'react';
+import Button from '@atlaskit/button/new';
+import DynamicTable from '@atlaskit/dynamic-table';
+import EmptyState from '@atlaskit/empty-state';
+import Heading from '@atlaskit/heading';
+import Lozenge from '@atlaskit/lozenge';
+import { Inline, Stack, Text } from '@atlaskit/primitives';
 import { call } from '../shared/api';
 import type { FmeaWithRevisions, Signal, SignalKind, Snapshot } from '../shared/types';
 import { rowPath, sheetRows } from '../shared/rows';
-import { Action, Banner, Lozenge, useLoad } from '../shared/ui';
+import { Banner, Loading, Muted, useLoad } from '../shared/ui';
 
-export const SIGNAL_TEXT: Record<SignalKind, { title: string; tone: 'red' | 'yellow' | 'blue' }> = {
-  O_UNDERRATED: { title: 'Occurrence underrated', tone: 'red' },
-  D_OVERRATED: { title: 'Detection overrated', tone: 'red' },
-  CP_MISSING: { title: 'Missing from control plan', tone: 'yellow' },
-  STALE_AFTER_CAPA: { title: 'FMEA not revised after CAPA', tone: 'yellow' },
-  AP_HIGH_NO_ACTION: { title: 'High AP without open action', tone: 'blue' },
+export const SIGNAL_TEXT: Record<SignalKind, { title: string; help: string; appearance: 'removed' | 'moved' | 'inprogress' }> = {
+  O_UNDERRATED: { title: 'Occurrence underrated', help: 'Linked defects keep happening but O is low', appearance: 'removed' },
+  D_OVERRATED: { title: 'Detection overrated', help: 'A defect reached the customer or escaped, yet D says detection is strong', appearance: 'removed' },
+  CP_MISSING: { title: 'Missing from control plan', help: 'Special characteristic or linked defect without a control plan row', appearance: 'moved' },
+  STALE_AFTER_CAPA: { title: 'Not revised after CAPA', help: 'A CAPA closed without its FMEA review', appearance: 'moved' },
+  AP_HIGH_NO_ACTION: { title: 'High AP without action', help: 'Action Priority H and no open action', appearance: 'inprogress' },
 };
+const KINDS = Object.keys(SIGNAL_TEXT) as SignalKind[];
 
 export function detailText(s: Signal): string {
   const d = s.detail as Record<string, unknown>;
+  const hidden = d.hiddenIssues ? ` (+${d.hiddenIssues} you cannot see)` : '';
   switch (s.kind) {
-    case 'O_UNDERRATED': return `${d.count} linked issues in the window, O = ${d.o}`;
-    case 'D_OVERRATED': return `${(d.issueKeys as string[]).join(', ')} reached the customer or escaped, D = ${d.d}`;
+    case 'O_UNDERRATED': return `${d.count} linked issues in the window, O is ${d.o}`;
+    case 'D_OVERRATED': return `${(d.issueKeys as string[]).join(', ') || 'Linked issues'}${hidden} reached the customer or escaped, D is ${d.d}`;
     case 'CP_MISSING': return d.specialChar ? `Special characteristic ${d.specialChar} has no control plan row` : `${d.linked} linked issue(s), no control plan row`;
-    case 'STALE_AFTER_CAPA': return `${d.issueKey} closed ${String(d.closedAt).slice(0, 10)} after the last approved revision`;
+    case 'STALE_AFTER_CAPA': return `${d.issueKey ?? 'A restricted CAPA'} closed ${String(d.closedAt).slice(0, 10)} after the last approved revision`;
     case 'AP_HIGH_NO_ACTION': return `S${d.s} O${d.o} D${d.d}`;
   }
 }
 
 export function Dashboard({ onOpen }: { onOpen: (fmeaId: string, riskLineageId: string) => void }) {
-  const { data, error, reload } = useLoad(async () => {
+  const [filter, setFilter] = useState<SignalKind | null>(null);
+  const { data, error, loading, reload } = useLoad(async () => {
     const [signals, fmeas] = await Promise.all([call<Signal[]>('getDashboard'), call<FmeaWithRevisions[]>('listFmeas')]);
     const snaps = new Map<string, Snapshot>();
     for (const f of fmeas) if (f.currentRevisionId) snaps.set(f.id, (await call<{ snapshot: Snapshot }>('getRevision', { revisionId: f.currentRevisionId })).snapshot);
     return { signals, fmeas, snaps };
   }, []);
-  if (error) return <Banner kind="error">{error}</Banner>;
-  if (!data) return <p className="muted">Checking FMEAs against linked CAPA/NCR evidence…</p>;
+  if (error) return <Banner kind="error" title="Could not check FMEAs">{error}</Banner>;
+  if (!data) return <Loading label="Checking FMEA ratings against linked CAPA and NCR evidence" />;
 
   const label = (s: Signal) => {
     const snap = data.snaps.get(s.fmeaId);
@@ -38,30 +48,52 @@ export function Dashboard({ onOpen }: { onOpen: (fmeaId: string, riskLineageId: 
     return row ? rowPath(row) : s.riskLineageId;
   };
   const title = (id: string) => data.fmeas.find((f) => f.id === id)?.title ?? id;
-  const counts = (Object.keys(SIGNAL_TEXT) as SignalKind[]).map((k) => [k, data.signals.filter((s) => s.kind === k).length] as const);
+  const shown = data.signals.filter((s) => !filter || s.kind === filter);
 
   return (
-    <section>
-      <div className="spread">
-        <p className="muted">Rule-based checks of FMEA ratings against linked CAPA/NCR issues. Thresholds are in Settings.</p>
-        <Action onClick={reload}>Recheck</Action>
+    <Stack space="space.300">
+      <Inline spread="space-between" alignBlock="center">
+        <Stack space="space.050">
+          <Heading size="medium" as="h2">Risk vs reality</Heading>
+          <Muted>Rule-based checks of FMEA ratings against linked CAPA and NCR issues. Thresholds are in Settings.</Muted>
+        </Stack>
+        <Button isLoading={loading} onClick={() => void reload()}>Recheck</Button>
+      </Inline>
+      <div className="tiles" role="group" aria-label="Filter by signal">
+        {KINDS.map((k) => {
+          const n = data.signals.filter((s) => s.kind === k).length;
+          return (
+            <button key={k} type="button" className="tile" aria-pressed={filter === k} onClick={() => setFilter(filter === k ? null : k)} title={SIGNAL_TEXT[k].help}>
+              <div className="tile-count">{n}</div>
+              <Text size="small" color="color.text.subtle">{SIGNAL_TEXT[k].title}</Text>
+            </button>
+          );
+        })}
       </div>
-      <div className="row">{counts.map(([k, n]) => <span key={k} className="card" style={{ margin: 0 }}><strong style={{ fontSize: 20 }}>{n}</strong> <span className="muted">{SIGNAL_TEXT[k].title}</span></span>)}</div>
-      <table style={{ marginTop: 12 }}>
-        <thead><tr><th>Signal</th><th>FMEA</th><th>Row</th><th>Why</th><th /></tr></thead>
-        <tbody>
-          {data.signals.map((s, i) => (
-            <tr key={i}>
-              <td><Lozenge tone={SIGNAL_TEXT[s.kind].tone}>{SIGNAL_TEXT[s.kind].title}</Lozenge></td>
-              <td>{title(s.fmeaId)}</td>
-              <td>{label(s)}</td>
-              <td>{detailText(s)}</td>
-              <td><Action kind="subtle" onClick={() => onOpen(s.fmeaId, s.riskLineageId)}>Open row</Action></td>
-            </tr>
-          ))}
-          {!data.signals.length && <tr><td colSpan={5} className="muted">No contradictions found.</td></tr>}
-        </tbody>
-      </table>
-    </section>
+      {data.signals.length === 0 ? (
+        <EmptyState header="No contradictions found" description="Every FMEA rating is consistent with the linked CAPA and NCR evidence. Link more issues from the Loop Closer panel on a work item." headingLevel={3} />
+      ) : (
+        <DynamicTable
+          emptyView={<Muted>No signals of this kind.</Muted>}
+          head={{ cells: [
+            { key: 'kind', content: 'Signal', isSortable: true, width: 18 },
+            { key: 'fmea', content: 'FMEA', width: 16 },
+            { key: 'row', content: 'Row', width: 26 },
+            { key: 'why', content: 'Why', width: 30 },
+            { key: 'open', content: '', width: 10 },
+          ] }}
+          rows={shown.map((s, i) => ({
+            key: `${s.kind}-${s.riskLineageId}-${i}`,
+            cells: [
+              { key: s.kind, content: <Lozenge appearance={SIGNAL_TEXT[s.kind].appearance}>{SIGNAL_TEXT[s.kind].title}</Lozenge> },
+              { key: 'fmea', content: title(s.fmeaId) },
+              { key: 'row', content: <Text weight="medium">{label(s)}</Text> },
+              { key: 'why', content: detailText(s) },
+              { key: 'open', content: <Button appearance="subtle" spacing="compact" onClick={() => onOpen(s.fmeaId, s.riskLineageId)}>Open row</Button> },
+            ],
+          }))}
+        />
+      )}
+    </Stack>
   );
 }

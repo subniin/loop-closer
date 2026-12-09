@@ -1,8 +1,15 @@
 import { useMemo, useState } from 'react';
+import Button from '@atlaskit/button/new';
+import Heading from '@atlaskit/heading';
+import { ProgressTracker, type Stages } from '@atlaskit/progress-tracker';
+import TextArea from '@atlaskit/textarea';
+import Textfield from '@atlaskit/textfield';
+import Lozenge from '@atlaskit/lozenge';
+import { Inline, Stack, Text } from '@atlaskit/primitives';
 import { call } from '../shared/api';
 import type { FmeaWithRevisions, LinkedIssue, Proposal, Snapshot } from '../shared/types';
 import { rowPath, sheetRows, type SheetRow } from '../shared/rows';
-import { Action, Banner, errorText, useLoad } from '../shared/ui';
+import { Action, ApLozenge, Banner, errorText, Loading, Muted, NoticeBanner, Panel as Card, type Notice, useLoad } from '../shared/ui';
 import { EightDForm, type EightD } from './EightDForm';
 import { ProposalView } from './ProposalView';
 
@@ -15,7 +22,7 @@ export function Panel({ issueKey }: { issueKey: string }) {
     for (const f of fmeas) if (f.currentRevisionId) snaps.set(f.id, (await call<{ snapshot: Snapshot }>('getRevision', { revisionId: f.currentRevisionId })).snapshot);
     return { panel, fmeas, snaps };
   }, [issueKey]);
-  const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'warning'; text: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [noChange, setNoChange] = useState<string | null>(null);
 
   const rows = useMemo(() => {
@@ -24,108 +31,130 @@ export function Panel({ issueKey }: { issueKey: string }) {
     return m;
   }, [data]);
 
-  if (error) return <Banner kind="error">{error}</Banner>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (error) return <Banner kind="error" title="Loop Closer could not load">{error}</Banner>;
+  if (!data) return <Loading label="Loading Loop Closer" />;
   const { panel, fmeas, snaps } = data;
   const act = (fn: () => Promise<unknown>, ok?: string) => async () => {
-    try { await fn(); setMsg(ok ? { kind: 'success', text: ok } : null); await reload(); }
-    catch (e) {
-      const err = e as { type?: string };
-      setMsg({ kind: err.type === 'conflict' ? 'warning' : 'error', text: errorText(e) });
-    }
+    try { await fn(); setNotice(ok ? { kind: 'success', text: ok } : null); await reload(); }
+    catch (e) { setNotice({ kind: (e as { type?: string }).type === 'conflict' ? 'warning' : 'error', text: errorText(e) }); }
   };
   const draft = [...panel.proposals].reverse().find((p) => p.status === 'draft');
   const fmeaTitle = (id: string) => fmeas.find((f) => f.id === id)?.title ?? id;
+  const isCapa = panel.eightD?.kind === 'CAPA';
+  const done = panel.review?.status === 'done';
+
+  // Steps follow the work: describe the problem, tie it to FMEA rows, then review the FMEA.
+  const stage = !panel.eightD ? 0 : !panel.links.length ? 1 : 2;
+  const items: Stages = [
+    { id: '8d', label: 'Describe', percentageComplete: panel.eightD ? 100 : 0, status: stage === 0 ? 'current' : 'visited', noLink: true },
+    { id: 'link', label: 'Link FMEA rows', percentageComplete: panel.links.length ? 100 : 0, status: stage === 1 ? 'current' : stage > 1 ? 'visited' : 'unvisited', noLink: true },
+    { id: 'review', label: isCapa ? 'Review FMEA' : 'Evidence recorded', percentageComplete: done || (!isCapa && panel.links.length) ? 100 : 0, status: stage === 2 && !done && isCapa ? 'current' : stage === 2 ? 'visited' : 'unvisited', noLink: true },
+  ];
 
   return (
-    <section style={{ padding: 4 }}>
-      {panel.review?.status === 'pending' && <Banner kind="error"><strong>FMEA review pending</strong> – closing this issue is blocked until the FMEA revision is approved or “no change needed” is recorded.</Banner>}
-      {panel.review?.status === 'done' && <Banner kind="success"><strong>FMEA reviewed</strong> – {panel.review.revision ? `Rev ${panel.review.revision} approved.` : `No change needed: ${panel.review.reason}`}</Banner>}
-      {msg && <Banner kind={msg.kind}>{msg.text}</Banner>}
+    <Stack space="space.200">
+      <ProgressTracker items={items} spacing="compact" label="Loop Closer progress" />
+      {panel.review?.status === 'pending' && <Banner kind="error" title="FMEA review pending">This CAPA cannot close until an FMEA revision is approved or “no change needed” is recorded.</Banner>}
+      {done && <Banner kind="success" title="FMEA reviewed">{panel.review!.revision ? `Rev ${panel.review!.revision} approved.` : `No change needed: ${panel.review!.reason}`}</Banner>}
+      {panel.eightD && !isCapa && panel.links.length > 0 && <Banner kind="info">This {panel.eightD.kind} is evidence only. It strengthens the case for revising the linked rows but never blocks closing.</Banner>}
+      <NoticeBanner notice={notice} />
 
       <EightDForm value={panel.eightD} onSave={(e) => act(() => call('saveEightD', { issueKey, eightD: e }), '8D summary saved.')()} />
 
-      <h3>Linked FMEA rows</h3>
-      {panel.links.length === 0 && <p className="muted">No FMEA rows linked yet.</p>}
-      <ul>
+      <Card>
+        <Heading size="xsmall" as="h3">Linked FMEA rows</Heading>
+        {panel.links.length === 0 && <Muted>Link the failure mode and cause this issue is about. Best matches to the issue text are listed first.</Muted>}
         {panel.links.map((l) => {
           const r = rows.get(`${l.fmeaId}|${l.riskLineageId}`);
           return (
-            <li key={l.id} className="spread">
-              <span>{fmeaTitle(l.fmeaId)} › {r ? rowPath(r) : l.riskLineageId} {r && <span className="muted">O{r.risk.o} D{r.risk.d}</span>}</span>
-              <Action kind="subtle" onClick={act(() => call('unlinkIssue', { issueKey, linkId: l.id }))}>Unlink</Action>
-            </li>
+            <Inline key={l.id} spread="space-between" alignBlock="center">
+              <Stack space="space.0">
+                <Text weight="medium">{r ? rowPath(r) : l.riskLineageId}</Text>
+                <Muted>{fmeaTitle(l.fmeaId)}{r ? `  ·  S${r.risk.s} O${r.risk.o} D${r.risk.d}` : ''}</Muted>
+              </Stack>
+              <Inline space="space.100" alignBlock="center">
+                {r && <ApLozenge ap={r.risk.ap} />}
+                <Button appearance="subtle" spacing="compact" onClick={act(() => call('unlinkIssue', { issueKey, linkId: l.id }), 'Row unlinked.')}>Unlink</Button>
+              </Inline>
+            </Inline>
           );
         })}
-      </ul>
-      <RowFinder issueKey={issueKey} fmeas={fmeas} snaps={snaps} linked={new Set(panel.links.map((l) => `${l.fmeaId}|${l.riskLineageId}`))}
-        onLink={(fmeaId, riskLineageId) => act(() => call('linkIssue', { issueKey, fmeaId, riskLineageId }), 'Row linked.')()} />
+        <RowFinder issueKey={issueKey} fmeas={fmeas} snaps={snaps} linked={new Set(panel.links.map((l) => `${l.fmeaId}|${l.riskLineageId}`))} startOpen={panel.links.length === 0 && !!panel.eightD}
+          onLink={(fmeaId, riskLineageId) => act(() => call('linkIssue', { issueKey, fmeaId, riskLineageId }), 'Row linked.')()} />
+      </Card>
 
-      <h3>FMEA revision</h3>
-      {draft
-        ? <ProposalView key={draft.id} proposal={draft} snap={snaps.get(draft.fmeaId)} rows={rows}
-            stale={fmeas.find((f) => f.id === draft.fmeaId)?.currentRevisionId !== draft.baseRevisionId}
-            onApprove={(edits) => act(() => call('approveProposal', { issueKey, proposalId: draft.id, edits }), 'FMEA revision approved. Control plan re-derived.')()}
-            onReject={() => act(() => call('rejectProposal', { issueKey, proposalId: draft.id }), 'Proposal rejected.')()} />
-        : <div className="row">
-            <Action kind="primary" onClick={act(() => call('suggest', { issueKey }), 'Suggestion ready below.')}>Suggest revision</Action>
-            <span className="muted">or ask the Loop Closer agent in Rovo.</span>
-          </div>}
-      {panel.review?.status !== 'done' && (
-        <div style={{ marginTop: 8 }}>
-          {noChange === null
-            ? <Action kind="subtle" onClick={() => setNoChange('')}>No change needed…</Action>
-            : <div className="card">
-                <label className="muted" htmlFor="nc">Why does the FMEA not need to change? (kept on the issue)</label>
-                <textarea id="nc" value={noChange} onChange={(e) => setNoChange(e.target.value)} />
-                <div className="row">
+      {(isCapa || draft) && panel.links.length > 0 && (
+        <Card>
+          <Heading size="xsmall" as="h3">FMEA revision</Heading>
+          {draft
+            ? <ProposalView key={draft.id} proposal={draft} snap={snaps.get(draft.fmeaId)} rows={rows}
+                stale={fmeas.find((f) => f.id === draft.fmeaId)?.currentRevisionId !== draft.baseRevisionId}
+                onApprove={(edits) => act(() => call('approveProposal', { issueKey, proposalId: draft.id, edits }), 'FMEA revision approved. Control plan re-derived.')()}
+                onReject={() => act(() => call('rejectProposal', { issueKey, proposalId: draft.id }), 'Proposal rejected.')()} />
+            : <Inline space="space.150" alignBlock="center" shouldWrap>
+                <Action kind={done ? 'default' : 'primary'} onClick={act(() => call('suggest', { issueKey }), 'Suggestion ready.')}>{done ? 'Suggest another revision' : 'Suggest revision'}</Action>
+                <Muted>Rule-based from the linked evidence. Or ask the Loop Closer agent in Rovo.</Muted>
+              </Inline>}
+          {!done && isCapa && (noChange === null
+            ? <Inline><Button appearance="subtle" onClick={() => setNoChange('')}>No change needed</Button></Inline>
+            : <Stack space="space.100">
+                <label htmlFor="nc"><Text weight="medium">Why does the FMEA not need to change?</Text></label>
+                <TextArea id="nc" value={noChange} onChange={(e) => setNoChange(e.currentTarget.value)} minimumRows={2} />
+                <Muted>Kept on the issue as the review record.</Muted>
+                <Inline space="space.100">
                   <Action kind="primary" disabled={!noChange.trim()} onClick={act(async () => { await call('markNoChange', { issueKey, reason: noChange }); setNoChange(null); }, 'Recorded: no FMEA change needed.')}>Record</Action>
-                  <Action kind="subtle" onClick={() => setNoChange(null)}>Cancel</Action>
-                </div>
-              </div>}
-        </div>
+                  <Button appearance="subtle" onClick={() => setNoChange(null)}>Cancel</Button>
+                </Inline>
+              </Stack>)}
+          {panel.proposals.some((p) => p.status !== 'draft') && (
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Muted>History</Muted>
+              {panel.proposals.filter((p) => p.status !== 'draft').map((p) => <Lozenge key={p.id} appearance={p.status === 'approved' ? 'success' : 'default'}>{`${p.status} · ${p.source === 'agent' ? 'Rovo' : 'rules'}`}</Lozenge>)}
+            </Inline>
+          )}
+        </Card>
       )}
-      {panel.proposals.filter((p) => p.status !== 'draft').length > 0 && (
-        <p className="muted">History: {panel.proposals.filter((p) => p.status !== 'draft').map((p) => `${p.status} (${p.source})`).join(', ')}</p>
-      )}
-    </section>
+    </Stack>
   );
 }
 
-function RowFinder({ issueKey, fmeas, snaps, linked, onLink }: { issueKey: string; fmeas: FmeaWithRevisions[]; snaps: Map<string, Snapshot>; linked: Set<string>; onLink: (fmeaId: string, riskLineageId: string) => void }) {
+function RowFinder({ issueKey, fmeas, snaps, linked, startOpen, onLink }: { issueKey: string; fmeas: FmeaWithRevisions[]; snaps: Map<string, Snapshot>; linked: Set<string>; startOpen: boolean; onLink: (fmeaId: string, riskLineageId: string) => void }) {
   const usable = fmeas.filter((f) => f.currentRevisionId);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [fmeaId, setFmeaId] = useState(usable[0]?.id ?? '');
   const [q, setQ] = useState('');
   const ranked = useLoad(() => (open && fmeaId ? call<{ riskLineageId: string; score: number }[]>('getCandidates', { issueKey, fmeaId }) : Promise.resolve([])), [open, fmeaId, issueKey]);
-  if (!usable.length) return <p className="muted">No approved FMEA yet. Open Loop Closer from the Apps menu to import one.</p>;
-  if (!open) return <Action onClick={() => setOpen(true)}>Find rows to link</Action>;
+  if (!usable.length) return <Muted>No approved FMEA yet. Open Loop Closer from the Apps menu to import one.</Muted>;
+  if (!open) return <Inline><Button onClick={() => setOpen(true)}>Find rows to link</Button></Inline>;
 
   const all = sheetRows(snaps.get(fmeaId)!);
   const score = new Map((ranked.data ?? []).map((r) => [r.riskLineageId, r.score]));
+  const needle = q.toLowerCase();
   const shown = all
-    .filter((r) => !q || rowPath(r).toLowerCase().includes(q.toLowerCase()) || r.fn.toLowerCase().includes(q.toLowerCase()))
+    .filter((r) => !needle || rowPath(r).toLowerCase().includes(needle) || r.fn.toLowerCase().includes(needle))
     .sort((a, b) => (score.get(b.risk.lineageId) ?? 0) - (score.get(a.risk.lineageId) ?? 0))
-    .slice(0, 12);
+    .slice(0, 8);
   return (
-    <div className="card">
-      <div className="row">
-        <select aria-label="FMEA" value={fmeaId} onChange={(e) => setFmeaId(e.target.value)}>{usable.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}</select>
-        <input type="text" placeholder="Filter rows" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter rows" />
-        <Action kind="subtle" onClick={() => setOpen(false)}>Close</Action>
-      </div>
-      <p className="muted">Best matches to this issue’s text come first.</p>
-      <ul>
-        {shown.map((r) => {
-          const key = `${fmeaId}|${r.risk.lineageId}`;
-          return (
-            <li key={key} className="spread">
-              <span>{rowPath(r)} {score.has(r.risk.lineageId) && <span className="muted">match {Math.round(score.get(r.risk.lineageId)! * 100)}%</span>}</span>
-              {linked.has(key) ? <span className="muted">linked</span> : <Action kind="subtle" onClick={() => onLink(fmeaId, r.risk.lineageId)}>Link</Action>}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <Stack space="space.100">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <select className="rating" aria-label="FMEA" value={fmeaId} onChange={(e) => setFmeaId(e.target.value)}>{usable.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}</select>
+        <Textfield isCompact aria-label="Filter rows" placeholder="Filter rows" value={q} onChange={(e) => setQ(e.currentTarget.value)} width={220} />
+        <Button appearance="subtle" spacing="compact" onClick={() => setOpen(false)}>Close</Button>
+      </Inline>
+      {ranked.loading && <Loading label="Ranking rows" />}
+      {shown.map((r) => {
+        const key = `${fmeaId}|${r.risk.lineageId}`;
+        const s = score.get(r.risk.lineageId);
+        return (
+          <Inline key={key} spread="space-between" alignBlock="center">
+            <Stack space="space.0">
+              <Text>{rowPath(r)}</Text>
+              <Muted>{s ? `Matches ${Math.round(s * 100)}% of the issue text` : r.fn}</Muted>
+            </Stack>
+            {linked.has(key) ? <Lozenge appearance="success">Linked</Lozenge> : <Button spacing="compact" onClick={() => onLink(fmeaId, r.risk.lineageId)}>Link</Button>}
+          </Inline>
+        );
+      })}
+    </Stack>
   );
 }

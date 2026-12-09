@@ -1,34 +1,31 @@
-:root {
-  --text: var(--ds-text, #172b4d); --subtle: var(--ds-text-subtle, #44546f); --border: var(--ds-border, #dcdfe4);
-  --surface: var(--ds-surface, #fff); --sunken: var(--ds-surface-sunken, #f7f8f9); --brand: var(--ds-background-brand-bold, #0c66e4);
-  --brand-text: var(--ds-text-inverse, #fff); --danger: var(--ds-background-danger-bold, #c9372c); --selected: var(--ds-background-selected, #e9f2ff);
-}
-* { box-sizing: border-box; }
-body { margin: 0; font: 14px/1.43 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--surface); }
-h1 { font-size: 24px; margin: 8px 0 16px; } h2 { font-size: 18px; margin: 16px 0 8px; } h3 { font-size: 15px; margin: 12px 0 6px; }
-.muted { color: var(--subtle); font-size: 12px; }
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.spread { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--border); margin-bottom: 12px; }
-.tabs button { background: none; border: none; padding: 8px 12px; cursor: pointer; color: var(--subtle); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -2px; }
-.tabs button[aria-selected="true"] { color: var(--brand); border-bottom-color: var(--brand); }
-.btn { border: none; border-radius: 3px; padding: 6px 12px; cursor: pointer; font-weight: 500; background: var(--sunken); color: var(--text); }
-.btn:disabled { opacity: .5; cursor: default; }
-.btn-primary { background: var(--brand); color: var(--brand-text); } .btn-danger { background: var(--danger); color: #fff; } .btn-subtle { background: none; color: var(--brand); padding: 2px 6px; }
-table { border-collapse: collapse; width: 100%; } th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
-th { font-size: 12px; color: var(--subtle); font-weight: 600; background: var(--sunken); position: sticky; top: 0; }
-tr.hit td { background: var(--selected); }
-input, select, textarea { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 3px; background: var(--surface); color: var(--text); }
-textarea { width: 100%; min-height: 56px; } td input[type="text"] { width: 100%; min-width: 120px; }
-.banner { padding: 8px 12px; border-radius: 3px; margin: 8px 0; }
-.banner-error { background: var(--ds-background-danger, #ffeceb); } .banner-warning { background: var(--ds-background-warning, #fff7d6); }
-.banner-success { background: var(--ds-background-success, #dcfff1); } .banner-info { background: var(--ds-background-information, #e9f2ff); }
-.lozenge { display: inline-block; padding: 0 4px; border-radius: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-.lozenge-red { background: #ffd5d2; color: #ae2e24; } .lozenge-yellow { background: #f8e6a0; color: #7f5f01; } .lozenge-green { background: #baf3db; color: #216e4e; }
-.lozenge-grey { background: #dcdfe4; color: #44546f; } .lozenge-blue { background: #cce0ff; color: #0055cc; }
-.layout { display: grid; grid-template-columns: 220px 1fr; gap: 16px; } .tree ul { list-style: none; padding-left: 12px; margin: 0; }
-.tree button { background: none; border: none; text-align: left; padding: 2px 4px; cursor: pointer; color: var(--text); border-radius: 3px; width: 100%; }
-.tree button[aria-pressed="true"] { background: var(--selected); color: var(--brand); }
-.scroll { overflow: auto; max-height: 70vh; } .card { border: 1px solid var(--border); border-radius: 3px; padding: 12px; margin: 8px 0; }
-.add { color: #216e4e; } .del { color: #ae2e24; text-decoration: line-through; } .chg { color: #7f5f01; }
-pre { background: var(--sunken); padding: 8px; overflow: auto; font-size: 12px; }
+@import '@atlaskit/css-reset';
+
+/* Only what Atlaskit primitives do not cover. All colours are design tokens. */
+body { background: var(--ds-surface, #fff); }
+.page { padding: 0 var(--ds-space-200, 16px) var(--ds-space-400, 32px); max-width: 1680px; }
+.rating { font: inherit; padding: 2px 6px; border: 1px solid var(--ds-border-input, #8590a2); border-radius: var(--ds-border-radius, 4px); background: var(--ds-background-input, #fff); color: var(--ds-text, #172b4d); min-width: 48px; }
+.rating:focus { outline: 2px solid var(--ds-border-focused, #388bff); outline-offset: 1px; }
+.file-input { font: inherit; color: var(--ds-text-subtle, #44546f); }
+.sheet { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--ds-space-300, 24px); align-items: start; }
+.sheet-tree { position: sticky; top: 0; max-height: 75vh; overflow: auto; border-right: 1px solid var(--ds-border, #dcdfe4); padding-right: var(--ds-space-150, 12px); }
+.tree-list { list-style: none; margin: 0; padding-left: var(--ds-space-150, 12px); }
+.tree-list.root { padding-left: 0; }
+.tree-node { display: block; width: 100%; text-align: left; border: none; background: none; padding: 4px 8px; border-radius: var(--ds-border-radius, 4px); color: var(--ds-text, #172b4d); cursor: pointer; font: inherit; }
+.tree-node:hover { background: var(--ds-background-neutral-subtle-hovered, #f1f2f4); }
+.tree-node[aria-pressed="true"] { background: var(--ds-background-selected, #e9f2ff); color: var(--ds-text-selected, #0c66e4); font-weight: 600; }
+.table-scroll { overflow-x: auto; }
+.cell-sub { display: block; color: var(--ds-text-subtlest, #626f86); font-size: 12px; }
+.strike { text-decoration: line-through; color: var(--ds-text-subtlest, #626f86); }
+.tile { all: unset; box-sizing: border-box; cursor: pointer; display: block; padding: var(--ds-space-200, 16px); border: 1px solid var(--ds-border, #dcdfe4); border-radius: var(--ds-border-radius-200, 8px); background: var(--ds-surface, #fff); transition: border-color .15s, background .15s; }
+.tile:hover { background: var(--ds-background-neutral-subtle-hovered, #f1f2f4); }
+.tile[aria-pressed="true"] { border-color: var(--ds-border-selected, #0c66e4); background: var(--ds-background-selected, #e9f2ff); }
+.tile:focus-visible { outline: 2px solid var(--ds-border-focused, #388bff); outline-offset: 2px; }
+.tile-count { font-size: 24px; font-weight: 650; line-height: 1.2; color: var(--ds-text, #172b4d); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--ds-space-150, 12px); }
+@media (max-width: 900px) { .sheet { grid-template-columns: 1fr; } .sheet-tree { position: static; max-height: none; border-right: none; } }
+@media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
+/* Atlaskit tab panels are flex children; let page content use the full width. */
+[role="tabpanel"] { width: 100%; }
+html, body, #root { width: 100%; }
+main.page { display: block; width: 100%; box-sizing: border-box; }
+main.page > div, [role="tabpanel"] > div { width: 100%; }

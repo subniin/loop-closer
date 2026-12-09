@@ -172,6 +172,9 @@ resources:
   - key: rovo-prompt
     path: static/rovo
 permissions:
+  content:
+    styles:
+      - unsafe-inline
   scopes:
     - read:jira-work
     - write:jira-work
