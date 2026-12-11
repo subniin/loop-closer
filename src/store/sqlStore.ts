@@ -89,7 +89,7 @@ export class SqlStore implements Store {
     await this.q('DELETE FROM signal_cache WHERE fmea_id = ?', fmeaId);
     const rows = signals.map((s, i) => [fmeaId, i, JSON.stringify(s)]);
     for (const chunk of chunkRows(rows)) {
-      await this.q(`INSERT INTO signal_cache (fmea_id, seq, data) VALUES ${chunk.map(() => '(?, ?, ?)').join(', ')}`, ...chunk.flat());
+      await this.q(`INSERT INTO signal_cache (fmea_id, seq, data) VALUES ${chunk.map(() => '(?, ?, ?)').join(', ')} ON DUPLICATE KEY UPDATE data = VALUES(data)`, ...chunk.flat());
     }
   }
   listSignals(fmeaId?: string) {
