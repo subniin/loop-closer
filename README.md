@@ -1,8 +1,8 @@
 # Loop Closer
 
-[![Demo video](https://img.shields.io/badge/demo-YouTube-red)](https://youtube.com/REPLACE_WITH_VIDEO_URL)
-[![Devpost](https://img.shields.io/badge/Devpost-Codegeist%202026-003e54)](https://codegeist2026.devpost.com/REPLACE_WITH_SUBMISSION_URL)
-[![Install](https://img.shields.io/badge/install-Jira%20Cloud-0052CC)](REPLACE_WITH_INSTALL_LINK)
+[![Demo video](https://img.shields.io/badge/demo-YouTube-red)](https://youtu.be/-xwz9eUAvJA)
+[![Devpost](https://img.shields.io/badge/Devpost-Codegeist%202026-003e54)](https://devpost.com/software/loop-closer-hwrmx1)
+[![Install](https://img.shields.io/badge/install-Jira%20Cloud-0052CC)](https://developer.atlassian.com/console/install/aaaf8a43-4d2e-43d9-aab0-70c967c798ab?signature=AYABeEc9dWEYjTdjq7F1UjO08eQAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBWzGL7%2FmMgYJqapmB6u4EEAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDF6tWN0GDrOdNRNmZQIBEIA7gLb3wdhfbRCWBVCAs2J86KzBxaGa16g8Lc14KZ2CEc5Sw1DENvD0hcxVH8TZivVTmQF9qOilUoS3u8kAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgH1P3sKzVSE%2FRj2JdZ%2B0QzrAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMCUkhcKqh4akCyqMLAgEQgDtixX7p0ABczNMZ1H6VdmujNiwqSFbPTp%2Bc9n1asSWgaENCSSt9JHDsrC0QJ9nsPxYbH4mgLLv0W3xEdwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAbr5PURSBryk6fmSGYTtFqsAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAw%2BrRnSZk9QTTM7Y2sCARCAO6FsGkGLx6ezsRaRk2BtPK86GGAuFj7ydiZo175wkUn4gX%2Fx%2FTUxcg%2B9Tjel4GA4peOoVTRv4k%2FRPwd8AgAAAAAMAAAQAAAAAAAAAAAAAAAAALpBpaIhbgmqAOTh7IGfUJv%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLTv3FuDJrSTuKon%2FCst3IuUnHtMNJ3X0hyos7qVKrkLHtZPkME4oQP7RO1ifmsehM3wNyd2oqofBIZg3Hsw0pa4Bk%3D&product=jira)
 ![Runs on Atlassian](https://img.shields.io/badge/Runs%20on%20Atlassian-eligible-0052CC)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Privacy](https://img.shields.io/badge/privacy-PRIVACY.md-lightgrey)](PRIVACY.md)
