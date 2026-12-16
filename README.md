@@ -1,5 +1,12 @@
 # Loop Closer
 
+[![Demo video](https://img.shields.io/badge/demo-YouTube-red)](https://youtube.com/REPLACE_WITH_VIDEO_URL)
+[![Devpost](https://img.shields.io/badge/Devpost-Codegeist%202026-003e54)](https://codegeist2026.devpost.com/REPLACE_WITH_SUBMISSION_URL)
+[![Install](https://img.shields.io/badge/install-Jira%20Cloud-0052CC)](REPLACE_WITH_INSTALL_LINK)
+![Runs on Atlassian](https://img.shields.io/badge/Runs%20on%20Atlassian-eligible-0052CC)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Privacy](https://img.shields.io/badge/privacy-PRIVACY.md-lightgrey)](PRIVACY.md)
+
 Close the loop between corrective actions and risk analysis in Jira.
 
 Automotive suppliers (IATF 16949) are expected to update the PFMEA and control plan when a CAPA finds a real defect cause. In practice the CAPA closes and the FMEA keeps its old ratings. Loop Closer keeps PFMEA/DFMEA worksheets and control plans inside Jira, links CAPAs, NCRs and customer complaints to FMEA rows, drafts evidence-based revisions, and blocks CAPA closure until an engineer approves the revision (or records why no change is needed).
@@ -17,6 +24,43 @@ Automotive suppliers (IATF 16949) are expected to update the PFMEA and control p
 
 Works without Rovo: the panel's **Suggest revision** button uses the same service with rule-based mapping.
 
+## Screenshots
+
+| CAPA panel: evidence-based revision | Closure gate blocks the CAPA |
+|---|---|
+| ![CAPA panel](docs/images/capa-panel.png) | ![Closure gate](docs/images/closure-gate.png) |
+
+| Risk vs reality | Architecture |
+|---|---|
+| ![Risk vs reality](docs/images/risk-vs-reality.png) | ![Architecture](docs/images/architecture.png) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Jira
+    GP[jira:globalPage<br/>FMEA app]
+    IP[jira:issuePanel<br/>CAPA panel]
+    WV[jira:workflowValidator<br/>closure gate]
+    EP[jira:entityProperty<br/>loopCloserStatus JQL]
+  end
+  SQL[(Forge SQL<br/>FMEAs, revisions, links, proposals)]
+  subgraph Rovo
+    AG[rovo:agent]
+    AC[5 actions]
+    MCP[rovo:mcp]
+  end
+  TWG[Teamwork Graph<br/>graph:connector]
+  GP <--> SQL
+  IP <--> SQL
+  IP -- writes review status --> EP
+  EP -- read by --> WV
+  AG --> AC
+  MCP --> AC
+  AC <--> SQL
+  SQL -- approved rows --> TWG
+```
+
 ## Forge modules
 
 | Module | Use |
@@ -32,14 +76,18 @@ Works without Rovo: the panel's **Suggest revision** button uses the same servic
 
 ## Install and test
 
-See [INSTALL.md](INSTALL.md) for judge testing steps. Example data is in [demo/](demo/).
+See [INSTALL.md](INSTALL.md) for judge testing steps. Example data is in [demo/](demo/). Third-party MCP agents (Claude, Cursor): see [SKILL.md](SKILL.md).
 
 ## Develop
+
+Requires Node.js 24 (the manifest runtime is `nodejs24.x`) and the Forge CLI.
 
 ```
 npm install
 cd static/ui && npm install && npm run build && cd ../..
 npx vitest run
+npx tsc --noEmit
+forge lint
 forge deploy -e development
 forge install --product jira -e development
 ```

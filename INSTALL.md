@@ -57,7 +57,15 @@ JQL: `loopCloserStatus = pending` lists CAPAs waiting for FMEA review.
 
 The `rovo:mcp` module exposes five tools through the Atlassian MCP server:
 `find-candidate-rows`, `get-risk-evidence`, `draft-proposal`, `explain-signal`, `list-open-reviews`.
-Writes are drafts only. Approval happens in the Jira panel.
+Writes are drafts only. Approval happens in the Jira panel. See [SKILL.md](SKILL.md) for the agent-side usage guide.
+
+To verify, connect an MCP client (Claude, Cursor) to the Atlassian MCP server, then try these prompts (use your issue key):
+
+1. "Which CAPAs are waiting for FMEA review?" calls `list-open-reviews`; expect `QC-2` while its review is pending.
+2. "Which FMEA rows match QC-2?" calls `find-candidate-rows`; expect *Op30 Bore › Bore oversize › Tool wear* ranked first.
+3. "What evidence does that row have, and what O and D may I propose?" calls `get-risk-evidence`; expect the allowed range with linked NCR/CAPA keys.
+4. "Draft a revision for QC-2 with O 5 and D 5." calls `draft-proposal`; expect a saved draft. Open the QC-2 panel to see it waiting for approval. A rating outside the allowed range is rejected.
+5. "Why is that row flagged?" calls `explain-signal`.
 
 ## 6. Optional: Rovo search (Teamwork Graph connector)
 

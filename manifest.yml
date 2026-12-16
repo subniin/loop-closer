@@ -11,7 +11,7 @@ modules:
       resolver:
         function: resolver
       title: Loop Closer
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:icons;loop-closer.svg
   jira:workflowValidator:
     - key: fmea-review-validator
       name: Loop Closer FMEA review gate
@@ -139,8 +139,8 @@ modules:
         syncFidelity: upsert
         supportsIncrementalSync: false
       icons:
-        light: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
-        dark: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+        light: resource:icons;loop-closer.svg
+        dark: resource:icons;loop-closer.svg
       objectTypes:
         - atlassian:document
       datasource:
@@ -171,6 +171,8 @@ resources:
     path: static/ui/dist/panel
   - key: rovo-prompt
     path: static/rovo
+  - key: icons
+    path: static/icons
 permissions:
   content:
     styles:
@@ -184,6 +186,13 @@ permissions:
     - read:object:jira
     - delete:object:jira
 app:
+  rovo:
+    tag: lcloser
+    description: FMEA and CAPA risk review agent for manufacturing quality teams
+    keywords:
+      - FMEA
+      - CAPA
+      - quality
   runtime:
     name: nodejs24.x
     memoryMB: 256
