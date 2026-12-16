@@ -186,13 +186,6 @@ permissions:
     - read:object:jira
     - delete:object:jira
 app:
-  rovo:
-    tag: lcloser
-    description: FMEA and CAPA risk review agent for manufacturing quality teams
-    keywords:
-      - FMEA
-      - CAPA
-      - quality
   runtime:
     name: nodejs24.x
     memoryMB: 256
